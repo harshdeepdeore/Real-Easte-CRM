@@ -403,7 +403,7 @@ export const AddClientModal: React.FC = () => {
                   step="5"
                   value={budgetMinLakhs}
                   onChange={(e) => setBudgetMinLakhs(e.target.value)}
-                  placeholder="Min (e.g. 75)"
+                  placeholder="Min (75)"
                   aria-label="Minimum budget in Lakhs"
                   className="w-full h-9 text-sm rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)] placeholder:text-[var(--color-muted)] tabular-nums focus:outline focus:outline-2 focus:outline-[var(--color-focus)] focus:outline-offset-1"
                 />
@@ -413,7 +413,7 @@ export const AddClientModal: React.FC = () => {
                   step="5"
                   value={budgetMaxLakhs}
                   onChange={(e) => setBudgetMaxLakhs(e.target.value)}
-                  placeholder="Max (e.g. 95)"
+                  placeholder="Max (95)"
                   aria-label="Maximum budget in Lakhs"
                   className="w-full h-9 text-sm rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)] placeholder:text-[var(--color-muted)] tabular-nums focus:outline focus:outline-2 focus:outline-[var(--color-focus)] focus:outline-offset-1"
                 />

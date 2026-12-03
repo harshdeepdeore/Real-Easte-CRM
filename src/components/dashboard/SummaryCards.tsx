@@ -68,12 +68,12 @@ export const SummaryCards: React.FC = () => {
                 : 'border-[var(--color-rule)] hover:border-[var(--color-rule-strong)] hover:bg-[var(--color-surface-subtle)]/50'
             }`}
           >
-            <div className="flex items-center justify-between gap-2 w-full">
-              <span className="text-xs font-medium text-[var(--color-muted)] whitespace-nowrap">
+            <div className="flex items-start justify-between gap-2 w-full">
+              <span className="text-xs font-medium text-[var(--color-muted)] leading-snug">
                 {item.label}
               </span>
               <Icon
-                className={`w-4 h-4 shrink-0 ${
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
                   item.isUrgent ? 'text-[var(--color-danger)]' : 'text-[var(--color-muted)]'
                 }`}
               />

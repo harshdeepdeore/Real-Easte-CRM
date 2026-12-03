@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { X } from 'lucide-react';
+
+const openModalStack: string[] = [];
 
 interface ModalProps {
   isOpen: boolean;
@@ -18,23 +20,32 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   maxWidth = 'lg',
 }) => {
+  const modalId = useId();
+
   useEffect(() => {
+    if (!isOpen) return;
+
+    openModalStack.push(modalId);
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && openModalStack[openModalStack.length - 1] === modalId) {
         onClose();
       }
     };
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = 'unset';
+      const idx = openModalStack.lastIndexOf(modalId);
+      if (idx !== -1) {
+        openModalStack.splice(idx, 1);
+      }
+      if (openModalStack.length === 0) {
+        document.body.style.overflow = 'unset';
+      }
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, modalId]);
 
   if (!isOpen) return null;
 
@@ -59,14 +70,14 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-headline"
+        aria-labelledby={`modal-headline-${modalId}`}
         className={`relative w-full ${maxWidthClasses} bg-[var(--color-surface)] rounded-t-xl sm:rounded-xl shadow-[var(--shadow-popover)] border border-[var(--color-rule)] overflow-hidden sm:my-6 z-10`}
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--color-rule)] flex items-start justify-between gap-3 bg-[var(--color-surface)]">
           <div className="min-w-0">
             <h2
-              id="modal-headline"
+              id={`modal-headline-${modalId}`}
               className="font-display text-base sm:text-lg font-semibold text-[var(--color-ink)] tracking-tight truncate"
             >
               {title}

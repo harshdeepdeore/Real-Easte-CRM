@@ -92,11 +92,7 @@ export const Header: React.FC = () => {
 
   const isDashboard = activePage === 'dashboard';
   const showQuickResults =
-    searchFocused && !isDashboardOrClientsOnly(activePage) && searchQuery.trim().length > 0;
-
-  function isDashboardOrClientsOnly(page: string) {
-    return page === 'clients';
-  }
+    searchFocused && activePage !== 'clients' && searchQuery.trim().length > 0;
 
   const quickMatches = filteredClients.slice(0, 5);
 
@@ -114,9 +110,10 @@ export const Header: React.FC = () => {
         {/* Left: Greeting + Date on Dashboard, concise Title elsewhere */}
         <div className="min-w-0 flex-1">
           {isDashboard ? (
-            <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2.5 min-w-0">
+            <div className="flex flex-col lg:flex-row lg:items-baseline lg:gap-2.5 min-w-0">
               <h1 className="font-display text-base sm:text-lg font-semibold text-[var(--color-ink)] tracking-tight truncate">
-                {headerMeta.greeting}
+                <span className="sm:hidden">Hi, Ajay</span>
+                <span className="hidden sm:inline">{headerMeta.greeting}</span>
               </h1>
               <span className="text-xs text-[var(--color-muted)] tabular-nums whitespace-nowrap">
                 {headerMeta.formattedDate}
@@ -131,8 +128,8 @@ export const Header: React.FC = () => {
 
         {/* Right: Search, Add Client, Notification, Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          {/* Desktop / Tablet Search Input */}
-          <div className="relative hidden sm:block w-52 md:w-60 lg:w-72" ref={searchRef}>
+          {/* Desktop Search Input (lg+) */}
+          <div className="relative hidden lg:block w-64 xl:w-72" ref={searchRef}>
             <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[var(--color-muted)]">
               <Search className="w-3.5 h-3.5" />
             </span>
@@ -207,13 +204,13 @@ export const Header: React.FC = () => {
             )}
           </div>
 
-          {/* Mobile Search Toggle */}
+          {/* Compact Search Toggle (< lg: mobile & 768px tablet) */}
           <button
             type="button"
             onClick={() => setMobileSearchOpen((prev) => !prev)}
             aria-label={mobileSearchOpen ? 'Close client search' : 'Search clients'}
             aria-expanded={mobileSearchOpen}
-            className="sm:hidden w-9 h-9 rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] text-[var(--color-ink-2)] hover:bg-[var(--color-surface-subtle)] flex items-center justify-center touch-hit transition-colors"
+            className="lg:hidden w-9 h-9 rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] text-[var(--color-ink-2)] hover:bg-[var(--color-surface-subtle)] flex items-center justify-center touch-hit transition-colors"
           >
             {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
           </button>
@@ -300,9 +297,9 @@ export const Header: React.FC = () => {
         </div>
       </div>
 
-      {/* Expandable Mobile Search Tray (< sm) */}
+      {/* Expandable Search Tray (< lg) */}
       {mobileSearchOpen && (
-        <div className="sm:hidden px-4 pb-3 pt-1 border-t border-[var(--color-rule)] bg-[var(--color-surface)] space-y-2">
+        <div className="lg:hidden px-4 pb-3 pt-1 border-t border-[var(--color-rule)] bg-[var(--color-surface)] space-y-2">
           <div className="relative">
             <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[var(--color-muted)]">
               <Search className="w-3.5 h-3.5" />
@@ -329,7 +326,7 @@ export const Header: React.FC = () => {
             )}
           </div>
 
-          {searchQuery.trim().length > 0 && !isDashboardOrClientsOnly(activePage) && (
+          {searchQuery.trim().length > 0 && activePage !== 'clients' && (
             <div className="rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] divide-y divide-[var(--color-rule)] overflow-hidden">
               {quickMatches.length === 0 ? (
                 <p className="px-3 py-2.5 text-xs text-[var(--color-muted)]">

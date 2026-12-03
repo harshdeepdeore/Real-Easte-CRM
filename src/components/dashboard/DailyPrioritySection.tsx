@@ -194,15 +194,15 @@ export const DailyPrioritySection: React.FC = () => {
       ) : (
         <>
           {/* Desktop Table View (>= lg) */}
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="hidden lg:block">
+            <table className="w-full text-left border-collapse table-fixed">
               <thead>
                 <tr className="bg-[var(--color-surface-subtle)] border-b border-[var(--color-rule)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-                  <th className="py-2.5 pl-5 pr-3">Client</th>
-                  <th className="py-2.5 px-3">Interest</th>
-                  <th className="py-2.5 px-3">Requirement & Location</th>
-                  <th className="py-2.5 px-3">Next Follow-up</th>
-                  <th className="py-2.5 pl-3 pr-5 text-right">Actions</th>
+                  <th className="py-2.5 pl-4 pr-2 w-[23%]">Client</th>
+                  <th className="py-2.5 px-2 w-[11%]">Interest</th>
+                  <th className="py-2.5 px-2 w-[25%]">Requirement & Location</th>
+                  <th className="py-2.5 px-2 w-[19%]">Next Follow-up</th>
+                  <th className="py-2.5 pl-2 pr-4 text-right w-[22%]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-rule)]">
@@ -220,41 +220,41 @@ export const DailyPrioritySection: React.FC = () => {
                       }`}
                     >
                       {/* Client & Phone */}
-                      <td className="py-3 pl-5 pr-3 align-middle">
-                        <div className="flex items-center gap-2">
+                      <td className="py-3 pl-4 pr-2 align-middle min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {isOverdue && (
+                            <span
+                              title="Overdue follow-up"
+                              className="w-2 h-2 rounded-full bg-[var(--color-danger)] shrink-0"
+                            />
+                          )}
                           <button
                             type="button"
                             onClick={() => setSelectedClientForModal(client)}
-                            className="text-sm font-semibold text-[var(--color-ink)] hover:text-[var(--color-accent)] transition-colors text-left whitespace-nowrap"
+                            className="text-sm font-semibold text-[var(--color-ink)] hover:text-[var(--color-accent)] transition-colors text-left truncate"
                           >
                             {displayName}
                           </button>
-                          {isOverdue && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)] whitespace-nowrap">
-                              <AlertCircle className="w-3 h-3 shrink-0" />
-                              Overdue
-                            </span>
-                          )}
                         </div>
-                        <div className="text-xs text-[var(--color-muted)] tabular-nums mt-0.5">
+                        <div className="text-xs text-[var(--color-muted)] tabular-nums mt-0.5 truncate">
                           {named ? formatPhone(client.phone) : 'Name not added'}
                         </div>
                       </td>
 
                       {/* Interest */}
-                      <td className="py-3 px-3 align-middle">
+                      <td className="py-3 px-2 align-middle">
                         <InterestBadge level={client.interestLevel} size="sm" compact />
                       </td>
 
                       {/* Requirement & Preferred Location */}
-                      <td className="py-3 px-3 align-middle max-w-[240px]">
+                      <td className="py-3 px-2 align-middle min-w-0">
                         <p
-                          className="text-sm font-medium text-[var(--color-ink)] truncate"
+                          className="text-xs font-medium text-[var(--color-ink)] truncate"
                           title={client.requirement || undefined}
                         >
                           {client.requirement || 'Requirement not set'}
                         </p>
-                        <p className="text-xs text-[var(--color-muted)] flex items-center gap-1 mt-0.5 truncate">
+                        <p className="text-[11px] text-[var(--color-muted)] flex items-center gap-1 mt-0.5 truncate">
                           <MapPin className="w-3 h-3 shrink-0" />
                           <span className="truncate">
                             {client.preferredLocations.length > 0
@@ -264,20 +264,28 @@ export const DailyPrioritySection: React.FC = () => {
                         </p>
                       </td>
 
-                      {/* Next Follow-up Date/Time + Quick Complete */}
-                      <td className="py-3 px-3 align-middle">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`text-xs tabular-nums whitespace-nowrap ${
-                              isOverdue
-                                ? 'font-semibold text-[var(--color-danger)]'
-                                : isDueToday
-                                ? 'font-semibold text-[var(--color-ink)]'
-                                : 'font-normal text-[var(--color-muted)]'
-                            }`}
-                          >
-                            {formatFollowUpLabel(item)}
-                          </span>
+                      {/* Next Follow-up Date/Time + Overdue Pill + Quick Complete */}
+                      <td className="py-3 px-2 align-middle min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="min-w-0">
+                            <span
+                              className={`block text-xs tabular-nums truncate ${
+                                isOverdue
+                                  ? 'font-semibold text-[var(--color-danger)]'
+                                  : isDueToday
+                                  ? 'font-semibold text-[var(--color-ink)]'
+                                  : 'font-normal text-[var(--color-muted)]'
+                              }`}
+                            >
+                              {formatFollowUpLabel(item)}
+                            </span>
+                            {isOverdue && (
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[var(--color-danger)]">
+                                <AlertCircle className="w-2.5 h-2.5 shrink-0" />
+                                Overdue
+                              </span>
+                            )}
+                          </div>
 
                           {pendingFollowUp && (
                             <button
@@ -285,7 +293,7 @@ export const DailyPrioritySection: React.FC = () => {
                               onClick={() => markFollowUpCompleted(pendingFollowUp.id)}
                               title="Mark follow-up done"
                               aria-label={`Mark follow-up done for ${displayName}`}
-                              className="p-1 rounded-md border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-success)] hover:border-[var(--color-success-border)] hover:bg-[var(--color-success-soft)] transition-colors touch-hit"
+                              className="p-1 rounded-md border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-success)] hover:border-[var(--color-success-border)] hover:bg-[var(--color-success-soft)] transition-colors shrink-0 touch-hit"
                             >
                               <Check className="w-3 h-3" />
                             </button>
@@ -294,14 +302,14 @@ export const DailyPrioritySection: React.FC = () => {
                       </td>
 
                       {/* Quick Actions */}
-                      <td className="py-3 pl-3 pr-5 align-middle text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="py-3 pl-2 pr-4 align-middle text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => handleCall(client)}
                             title={`Call ${displayName}`}
                             aria-label={`Call ${displayName}`}
-                            className="h-8 px-2.5 rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)] hover:border-[var(--color-accent-border)] text-xs font-medium text-[var(--color-ink)] hover:text-[var(--color-accent)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                            className="h-8 px-2 rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)] hover:border-[var(--color-accent-border)] text-xs font-medium text-[var(--color-ink)] hover:text-[var(--color-accent)] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                           >
                             <Phone className="w-3.5 h-3.5 text-[var(--color-accent)] shrink-0" />
                             <span>Call</span>
@@ -312,10 +320,9 @@ export const DailyPrioritySection: React.FC = () => {
                             onClick={() => handleWhatsApp(client)}
                             title={`WhatsApp ${displayName}`}
                             aria-label={`Message ${displayName} on WhatsApp`}
-                            className="h-8 px-2.5 rounded-lg border border-[var(--color-success-border)] bg-[var(--color-success-soft)]/50 hover:bg-[var(--color-success-soft)] text-xs font-medium text-[var(--color-success)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                            className="h-8 w-8 rounded-lg border border-[var(--color-success-border)] bg-[var(--color-success-soft)]/50 hover:bg-[var(--color-success-soft)] text-[var(--color-success)] inline-flex items-center justify-center transition-colors"
                           >
                             <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                            <span>WhatsApp</span>
                           </button>
 
                           <button

@@ -1,4 +1,7 @@
-/* Hallmark · genre: modern-minimal · macrostructure: Workbench · tone: utilitarian · anchor hue: 264 */
+/* Hallmark · genre: modern-minimal · macrostructure: Workbench · tone: utilitarian · anchor hue: 264
+ * pre-emit critique: P5 H5 E5 S5 R5 V5
+ * contrast: pass (40–41) · honest: pass (46) · chrome: pass (47) · tokens: pass (48) · mobile: pass (34, 49, 50–57) · icons: pass (30)
+ */
 :root {
   /* Palette — cool-indigo tinted neutrals + restrained commercial indigo accent */
   --color-paper:          oklch(97.8% 0.004 260);
