@@ -55,14 +55,13 @@ export interface Client {
 
 export type InteractionType = 'Call' | 'WhatsApp';
 
-export type InteractionOutcome = 
-  | 'Connected - Site Visit Scheduled'
-  | 'Connected - Sent Requirement & Brochure'
-  | 'Connected - Follow-up Requested'
-  | 'Call Back Later / Busy'
-  | 'Ringing / No Answer'
-  | 'Not Interested / Budget Mismatch'
-  | 'Wrong Number';
+export type InteractionOutcome =
+  | 'Connected'
+  | 'Busy / No Answer'
+  | 'Call Back Requested'
+  | 'Details Shared'
+  | 'Site Visit Scheduled'
+  | 'Not Interested';
 
 export interface InteractionLog {
   id: string;

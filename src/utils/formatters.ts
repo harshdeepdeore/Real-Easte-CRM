@@ -56,6 +56,25 @@ export function formatPhone(phone: string): string {
   return phone;
 }
 
+export function normalizePhoneDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) {
+    return digits.slice(-10);
+  }
+  return digits;
+}
+
+export function hasClientName(client: { name?: string | null }): boolean {
+  return Boolean(client.name && client.name.trim().length > 0);
+}
+
+export function getClientDisplayName(client: { name?: string | null; phone: string }): string {
+  if (client.name && client.name.trim().length > 0) {
+    return client.name.trim();
+  }
+  return formatPhone(client.phone);
+}
+
 export function sanitizePhoneForWhatsApp(phone: string): string {
   let clean = phone.replace(/\D/g, '');
   if (clean.length === 10) {

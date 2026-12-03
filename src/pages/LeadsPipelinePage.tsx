@@ -1,7 +1,7 @@
 import React from 'react';
 import { useCrm } from '../context/CrmContext';
 import { InterestBadge } from '../components/ui/Badge';
-import { formatBudgetRange, formatPhone } from '../utils/formatters';
+import { formatBudgetRange, formatPhone, getClientDisplayName } from '../utils/formatters';
 import type { Client } from '../types/crm';
 import { PIPELINE_STAGES } from '../data/mockData';
 import { Kanban, ChevronRight, ChevronLeft, MapPin } from 'lucide-react';
@@ -81,7 +81,7 @@ export const LeadsPipelinePage: React.FC = () => {
                       <div className="flex items-start justify-between">
                         <div>
                           <p className="text-xs font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                            {client.name}
+                            {getClientDisplayName(client)}
                           </p>
                           <p className="text-[11px] text-slate-500 font-mono">
                             {formatPhone(client.phone)}

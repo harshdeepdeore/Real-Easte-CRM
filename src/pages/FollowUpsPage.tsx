@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
-import { formatDisplayDate } from '../utils/formatters';
+import { formatDisplayDate, getClientDisplayName } from '../utils/formatters';
 import { buildWhatsAppUrl, getClientFollowUpMessage } from '../utils/whatsapp';
 import {
   Clock,
@@ -299,7 +299,7 @@ export const FollowUpsPage: React.FC = () => {
             >
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.requirement})
+                  {getClientDisplayName(c)}{c.requirement ? ` (${c.requirement})` : ''}
                 </option>
               ))}
             </select>

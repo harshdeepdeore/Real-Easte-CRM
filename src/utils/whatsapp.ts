@@ -12,9 +12,10 @@ export function getClientFollowUpMessage(
   requirement = '',
   location = ''
 ): string {
-  const reqPart = requirement ? ` regarding your requirement for ${requirement}` : '';
-  const locPart = location ? ` in ${location}` : '';
-  return `Hello ${clientName}, greetings from ${brokerName}! 
+  const greeting = clientName.trim() ? `Hello ${clientName.trim()},` : 'Hello,';
+  const reqPart = requirement.trim() ? ` regarding your requirement for ${requirement.trim()}` : '';
+  const locPart = location.trim() ? ` in ${location.trim()}` : '';
+  return `${greeting} greetings from ${brokerName}! 
 
 I am following up${reqPart}${locPart}. We have received a few verified builder options with attractive payment plans and prime locations.
 

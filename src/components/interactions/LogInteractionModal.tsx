@@ -2,203 +2,285 @@ import React, { useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import type { InteractionOutcome, PipelineStage } from '../../types/crm';
-import { Phone, MessageSquare, Calendar, Clock, FileText } from 'lucide-react';
+import { VoiceNoteInput } from '../ui/VoiceNoteInput';
+import { formatPhone, getClientDisplayName } from '../../utils/formatters';
+import type {
+  Client,
+  InteractionOutcome,
+  InteractionType,
+  PipelineStage,
+} from '../../types/crm';
 import { PIPELINE_STAGES } from '../../data/mockData';
+import { Phone, MessageSquare, Calendar, Clock } from 'lucide-react';
 
-export const LogInteractionModal: React.FC = () => {
-  const { interactionModal, setInteractionModal, logManualInteraction, updateClient } = useCrm();
+const OUTCOMES: InteractionOutcome[] = [
+  'Connected',
+  'Busy / No Answer',
+  'Call Back Requested',
+  'Details Shared',
+  'Site Visit Scheduled',
+  'Not Interested',
+];
 
-  if (!interactionModal) return null;
-  const { client, type } = interactionModal;
+function getTomorrowIso(): string {
+  return new Date(Date.now() + 86400000).toISOString().split('T')[0];
+}
 
+function getTodayIso(): string {
+  return new Date().toISOString().split('T')[0];
+}
+
+const LogInteractionForm: React.FC<{
+  client: Client;
+  initialType: InteractionType;
+  onClose: () => void;
+}> = ({ client, initialType, onClose }) => {
+  const { logManualInteraction, updateClient } = useCrm();
+
+  const [channel, setChannel] = useState<InteractionType>(initialType);
   const [outcome, setOutcome] = useState<InteractionOutcome>(
-    type === 'Call' ? 'Connected - Follow-up Requested' : 'Connected - Sent Requirement & Brochure'
+    initialType === 'WhatsApp' ? 'Details Shared' : 'Connected'
   );
   const [notes, setNotes] = useState('');
-  const [scheduleFollowUp, setScheduleFollowUp] = useState(false);
-  const [followUpDate, setFollowUpDate] = useState(
-    new Date(Date.now() + 86400000).toISOString().split('T')[0]
-  );
+  const [scheduleMode, setScheduleMode] = useState<'none' | 'today' | 'tomorrow' | 'custom'>('none');
+  const [followUpDate, setFollowUpDate] = useState(getTomorrowIso);
   const [followUpTime, setFollowUpTime] = useState('11:00 AM');
   const [pipelineStage, setPipelineStage] = useState<PipelineStage>(client.pipelineStage);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const outcomes: InteractionOutcome[] = [
-    'Connected - Site Visit Scheduled',
-    'Connected - Sent Requirement & Brochure',
-    'Connected - Follow-up Requested',
-    'Call Back Later / Busy',
-    'Ringing / No Answer',
-    'Not Interested / Budget Mismatch',
-    'Wrong Number',
-  ];
+  const displayName = getClientDisplayName(client);
+
+  const handleScheduleSelect = (mode: 'none' | 'today' | 'tomorrow' | 'custom') => {
+    setScheduleMode(mode);
+    if (mode === 'today') {
+      setFollowUpDate(getTodayIso());
+    } else if (mode === 'tomorrow') {
+      setFollowUpDate(getTomorrowIso());
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
 
-    // Save interaction
+    const shouldSchedule = scheduleMode !== 'none' && Boolean(followUpDate);
+
     logManualInteraction({
       clientId: client.id,
-      clientName: client.name,
-      type,
+      clientName: displayName,
+      type: channel,
       outcome,
       notes: notes.trim(),
-      followUpDate: scheduleFollowUp ? followUpDate : undefined,
-      followUpTime: scheduleFollowUp ? followUpTime : undefined,
+      followUpDate: shouldSchedule ? followUpDate : undefined,
+      followUpTime: shouldSchedule ? followUpTime : undefined,
     });
 
-    // If broker adjusted pipeline stage, update it
     if (pipelineStage !== client.pipelineStage) {
       updateClient(client.id, { pipelineStage });
     }
 
-    setIsSubmitting(false);
-    setInteractionModal(null);
+    onClose();
   };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Client Quick Strip & Channel Switch */}
+      <div className="p-3 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[var(--color-ink)] truncate">{displayName}</p>
+          <p className="text-xs text-[var(--color-muted)] tabular-nums truncate">
+            {formatPhone(client.phone)}
+            {client.requirement ? ` · ${client.requirement}` : ''}
+          </p>
+        </div>
+
+        <div className="inline-flex items-center bg-[var(--color-surface)] p-0.5 rounded-lg border border-[var(--color-rule)] shrink-0">
+          <button
+            type="button"
+            onClick={() => setChannel('Call')}
+            className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+              channel === 'Call'
+                ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+                : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+            }`}
+          >
+            <Phone className="w-3 h-3" />
+            <span>Call</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setChannel('WhatsApp')}
+            className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+              channel === 'WhatsApp'
+                ? 'bg-[var(--color-success-soft)] text-[var(--color-success)]'
+                : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+            }`}
+          >
+            <MessageSquare className="w-3 h-3" />
+            <span>WhatsApp</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 1-Tap Outcomes */}
+      <div className="space-y-1.5">
+        <span className="block text-xs font-medium text-[var(--color-ink-2)]">
+          What happened?
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          {OUTCOMES.map((item) => {
+            const isSelected = outcome === item;
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setOutcome(item)}
+                aria-pressed={isSelected}
+                className={`min-h-[38px] px-3 py-2 rounded-lg border text-xs font-medium text-left transition-colors ${
+                  isSelected
+                    ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent-border)] font-semibold'
+                    : 'bg-[var(--color-surface)] text-[var(--color-ink-2)] border-[var(--color-rule)] hover:bg-[var(--color-surface-subtle)]'
+                }`}
+              >
+                {item}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Optional Notes with Voice Input */}
+      <VoiceNoteInput
+        id="log-activity-notes"
+        label="Notes (Optional)"
+        value={notes}
+        onChange={setNotes}
+        placeholder="Key points discussed, next steps…"
+        rows={2}
+      />
+
+      {/* Optional Next Follow-up */}
+      <div className="space-y-2 pt-2 border-t border-[var(--color-rule)]">
+        <span className="block text-xs font-medium text-[var(--color-ink-2)]">
+          Next Follow-up (Optional)
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: 'none', label: 'None' },
+              { id: 'today', label: 'Today' },
+              { id: 'tomorrow', label: 'Tomorrow' },
+              { id: 'custom', label: 'Pick date' },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => handleScheduleSelect(opt.id)}
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                scheduleMode === opt.id
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent-border)] font-semibold'
+                  : 'bg-[var(--color-surface)] text-[var(--color-ink-2)] border-[var(--color-rule)] hover:bg-[var(--color-surface-subtle)]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {scheduleMode !== 'none' && (
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <div>
+              <label
+                htmlFor="log-followup-date"
+                className="block text-[11px] text-[var(--color-muted)] mb-1 flex items-center gap-1"
+              >
+                <Calendar className="w-3 h-3" /> Date
+              </label>
+              <input
+                id="log-followup-date"
+                type="date"
+                value={followUpDate}
+                onChange={(e) => {
+                  setFollowUpDate(e.target.value);
+                  setScheduleMode('custom');
+                }}
+                className="w-full h-9 text-xs rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="log-followup-time"
+                className="block text-[11px] text-[var(--color-muted)] mb-1 flex items-center gap-1"
+              >
+                <Clock className="w-3 h-3" /> Time
+              </label>
+              <input
+                id="log-followup-time"
+                type="text"
+                value={followUpTime}
+                onChange={(e) => setFollowUpTime(e.target.value)}
+                placeholder="11:00 AM"
+                className="w-full h-9 text-xs rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Optional Pipeline Stage */}
+      <div>
+        <label
+          htmlFor="log-pipeline-stage"
+          className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+        >
+          Pipeline Stage (Optional)
+        </label>
+        <select
+          id="log-pipeline-stage"
+          value={pipelineStage}
+          onChange={(e) => setPipelineStage(e.target.value as PipelineStage)}
+          className="w-full h-9 text-xs rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)]"
+        >
+          {PIPELINE_STAGES.map((stage) => (
+            <option key={stage} value={stage}>
+              {stage} {stage === client.pipelineStage ? '(Current)' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Explicit Confirmation Actions */}
+      <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--color-rule)]">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary">
+          Save Activity
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+export const LogInteractionModal: React.FC = () => {
+  const { interactionModal, setInteractionModal } = useCrm();
+
+  if (!interactionModal) return null;
 
   return (
     <Modal
       isOpen={Boolean(interactionModal)}
       onClose={() => setInteractionModal(null)}
-      title={`Log ${type} Interaction`}
-      subtitle={`Record the outcome of your ${type.toLowerCase()} with ${client.name}`}
+      title="Log Activity"
+      subtitle="Save interaction details to client timeline"
       maxWidth="md"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Client quick info strip */}
-        <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              type === 'Call' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'
-            }`}>
-              {type === 'Call' ? <Phone className="w-4 h-4" /> : <MessageSquare className="w-4 h-4" />}
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-slate-900">{client.name}</p>
-              <p className="text-xs text-slate-500">{client.phone} • {client.requirement}</p>
-            </div>
-          </div>
-          <span className="text-xs px-2 py-1 rounded bg-slate-200/70 text-slate-700 font-medium">
-            Stage: {client.pipelineStage}
-          </span>
-        </div>
-
-        {/* Outcome Selector */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Interaction Outcome <span className="text-rose-500">*</span>
-          </label>
-          <select
-            value={outcome}
-            onChange={(e) => setOutcome(e.target.value as InteractionOutcome)}
-            className="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-          >
-            {outcomes.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Update Pipeline Stage (optional) */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Update Pipeline Stage (Optional)
-          </label>
-          <select
-            value={pipelineStage}
-            onChange={(e) => setPipelineStage(e.target.value as PipelineStage)}
-            className="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-          >
-            {PIPELINE_STAGES.map((s) => (
-              <option key={s} value={s}>
-                {s} {s === client.pipelineStage ? '(Current)' : ''}
-              </option>
-            ))}
-          </select>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Updating pipeline stage will not affect client interest level ({client.interestLevel}).
-          </p>
-        </div>
-
-        {/* Notes */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-slate-500" /> Interaction Notes
-          </label>
-          <textarea
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Key discussion points, budget updates, preferred inspection timing..."
-            className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-          />
-        </div>
-
-        {/* Follow-up Schedule Toggle */}
-        <div className="pt-2 border-t border-slate-100">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={scheduleFollowUp}
-              onChange={(e) => setScheduleFollowUp(e.target.checked)}
-              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-            />
-            <span className="text-sm font-medium text-slate-800">
-              Schedule Next Follow-Up for this client
-            </span>
-          </label>
-
-          {scheduleFollowUp && (
-            <div className="grid grid-cols-2 gap-3 mt-3 pl-6">
-              <div>
-                <label className="block text-xs text-slate-500 mb-1 flex items-center gap-1">
-                  <Calendar className="w-3 h-3" /> Date
-                </label>
-                <input
-                  type="date"
-                  value={followUpDate}
-                  onChange={(e) => setFollowUpDate(e.target.value)}
-                  className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-500 mb-1 flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> Time
-                </label>
-                <input
-                  type="text"
-                  value={followUpTime}
-                  onChange={(e) => setFollowUpTime(e.target.value)}
-                  placeholder="11:00 AM"
-                  className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900 focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Buttons */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setInteractionModal(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            isLoading={isSubmitting}
-          >
-            Save & Update Activity
-          </Button>
-        </div>
-      </form>
+      <LogInteractionForm
+        key={`${interactionModal.client.id}-${interactionModal.type}`}
+        client={interactionModal.client}
+        initialType={interactionModal.type}
+        onClose={() => setInteractionModal(null)}
+      />
     </Modal>
   );
 };

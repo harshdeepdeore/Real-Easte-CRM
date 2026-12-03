@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { InterestBadge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { formatPhone, formatDisplayDate } from '../../utils/formatters';
+import { formatPhone, formatDisplayDate, getClientDisplayName, hasClientName } from '../../utils/formatters';
 import { buildWhatsAppUrl, getClientFollowUpMessage } from '../../utils/whatsapp';
 import {
   Phone,
@@ -208,6 +208,8 @@ export const DailyPrioritySection: React.FC = () => {
               <tbody className="divide-y divide-[var(--color-rule)]">
                 {displayedItems.map((item) => {
                   const { client, pendingFollowUp, isOverdue, isDueToday } = item;
+                  const displayName = getClientDisplayName(client);
+                  const named = hasClientName(client);
                   return (
                     <tr
                       key={client.id}
@@ -225,7 +227,7 @@ export const DailyPrioritySection: React.FC = () => {
                             onClick={() => setSelectedClientForModal(client)}
                             className="text-sm font-semibold text-[var(--color-ink)] hover:text-[var(--color-accent)] transition-colors text-left whitespace-nowrap"
                           >
-                            {client.name}
+                            {displayName}
                           </button>
                           {isOverdue && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)] whitespace-nowrap">
@@ -235,7 +237,7 @@ export const DailyPrioritySection: React.FC = () => {
                           )}
                         </div>
                         <div className="text-xs text-[var(--color-muted)] tabular-nums mt-0.5">
-                          {formatPhone(client.phone)}
+                          {named ? formatPhone(client.phone) : 'Name not added'}
                         </div>
                       </td>
 
@@ -248,13 +250,17 @@ export const DailyPrioritySection: React.FC = () => {
                       <td className="py-3 px-3 align-middle max-w-[240px]">
                         <p
                           className="text-sm font-medium text-[var(--color-ink)] truncate"
-                          title={client.requirement}
+                          title={client.requirement || undefined}
                         >
-                          {client.requirement}
+                          {client.requirement || 'Requirement not set'}
                         </p>
                         <p className="text-xs text-[var(--color-muted)] flex items-center gap-1 mt-0.5 truncate">
                           <MapPin className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{client.preferredLocations.join(', ')}</span>
+                          <span className="truncate">
+                            {client.preferredLocations.length > 0
+                              ? client.preferredLocations.join(', ')
+                              : 'Location not set'}
+                          </span>
                         </p>
                       </td>
 
@@ -278,7 +284,7 @@ export const DailyPrioritySection: React.FC = () => {
                               type="button"
                               onClick={() => markFollowUpCompleted(pendingFollowUp.id)}
                               title="Mark follow-up done"
-                              aria-label={`Mark follow-up done for ${client.name}`}
+                              aria-label={`Mark follow-up done for ${displayName}`}
                               className="p-1 rounded-md border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-success)] hover:border-[var(--color-success-border)] hover:bg-[var(--color-success-soft)] transition-colors touch-hit"
                             >
                               <Check className="w-3 h-3" />
@@ -293,8 +299,8 @@ export const DailyPrioritySection: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleCall(client)}
-                            title={`Call ${client.name}`}
-                            aria-label={`Call ${client.name}`}
+                            title={`Call ${displayName}`}
+                            aria-label={`Call ${displayName}`}
                             className="h-8 px-2.5 rounded-lg border border-[var(--color-rule-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)] hover:border-[var(--color-accent-border)] text-xs font-medium text-[var(--color-ink)] hover:text-[var(--color-accent)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                           >
                             <Phone className="w-3.5 h-3.5 text-[var(--color-accent)] shrink-0" />
@@ -304,8 +310,8 @@ export const DailyPrioritySection: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleWhatsApp(client)}
-                            title={`WhatsApp ${client.name}`}
-                            aria-label={`Message ${client.name} on WhatsApp`}
+                            title={`WhatsApp ${displayName}`}
+                            aria-label={`Message ${displayName} on WhatsApp`}
                             className="h-8 px-2.5 rounded-lg border border-[var(--color-success-border)] bg-[var(--color-success-soft)]/50 hover:bg-[var(--color-success-soft)] text-xs font-medium text-[var(--color-success)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                           >
                             <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -315,8 +321,8 @@ export const DailyPrioritySection: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setSelectedClientForModal(client)}
-                            title={`View ${client.name}'s profile`}
-                            aria-label={`View profile for ${client.name}`}
+                            title={`View ${displayName}'s profile`}
+                            aria-label={`View profile for ${displayName}`}
                             className="h-8 w-8 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-subtle)] text-[var(--color-muted)] hover:text-[var(--color-ink)] inline-flex items-center justify-center transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -334,6 +340,8 @@ export const DailyPrioritySection: React.FC = () => {
           <div className="lg:hidden divide-y divide-[var(--color-rule)]">
             {displayedItems.map((item) => {
               const { client, pendingFollowUp, isOverdue, isDueToday } = item;
+              const displayName = getClientDisplayName(client);
+              const named = hasClientName(client);
               return (
                 <div
                   key={client.id}
@@ -350,7 +358,7 @@ export const DailyPrioritySection: React.FC = () => {
                           onClick={() => setSelectedClientForModal(client)}
                           className="text-sm font-semibold text-[var(--color-ink)] hover:text-[var(--color-accent)] text-left"
                         >
-                          {client.name}
+                          {displayName}
                         </button>
                         {isOverdue && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)] whitespace-nowrap">
@@ -360,7 +368,7 @@ export const DailyPrioritySection: React.FC = () => {
                         )}
                       </div>
                       <p className="text-xs text-[var(--color-muted)] tabular-nums">
-                        {formatPhone(client.phone)}
+                        {named ? formatPhone(client.phone) : 'Name not added'}
                       </p>
                     </div>
 
@@ -369,11 +377,17 @@ export const DailyPrioritySection: React.FC = () => {
 
                   {/* Middle Line: Requirement, Location & Next Follow-up */}
                   <div className="space-y-1 text-xs">
-                    <p className="font-medium text-[var(--color-ink)]">{client.requirement}</p>
+                    <p className="font-medium text-[var(--color-ink)]">
+                      {client.requirement || 'Requirement not set'}
+                    </p>
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[var(--color-muted)]">
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3 h-3 shrink-0" />
-                        <span>{client.preferredLocations.join(', ')}</span>
+                        <span>
+                          {client.preferredLocations.length > 0
+                            ? client.preferredLocations.join(', ')
+                            : 'Location not set'}
+                        </span>
                       </span>
 
                       <div className="inline-flex items-center gap-1.5">
@@ -392,7 +406,7 @@ export const DailyPrioritySection: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => markFollowUpCompleted(pendingFollowUp.id)}
-                            aria-label={`Mark follow-up done for ${client.name}`}
+                            aria-label={`Mark follow-up done for ${displayName}`}
                             className="p-1 rounded border border-[var(--color-rule)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-success)] touch-hit"
                           >
                             <Check className="w-3 h-3" />

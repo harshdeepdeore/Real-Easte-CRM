@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { formatDisplayDate } from '../utils/formatters';
+import { formatDisplayDate, getClientDisplayName } from '../utils/formatters';
 import { buildWhatsAppUrl, getMeetingConfirmationMessage } from '../utils/whatsapp';
 import { CalendarDays, Plus, MapPin, Clock, MessageSquare, Check, Building, X } from 'lucide-react';
 import type { Meeting } from '../types/crm';
@@ -218,7 +218,7 @@ export const MeetingsPage: React.FC = () => {
             >
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.phone})
+                  {getClientDisplayName(c)} ({c.phone})
                 </option>
               ))}
             </select>

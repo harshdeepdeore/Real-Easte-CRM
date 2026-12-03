@@ -23,6 +23,7 @@ import {
   INITIAL_ACTIVITIES,
   LEAD_SOURCES,
 } from '../data/mockData';
+import { getClientDisplayName, normalizePhoneDigits } from '../utils/formatters';
 
 type ActivePage =
   | 'dashboard'
@@ -406,10 +407,14 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       // Search query
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesName = c.name.toLowerCase().includes(query);
-        const matchesPhone = c.phone.includes(query);
-        const matchesReq = c.requirement.toLowerCase().includes(query);
+        const query = searchQuery.trim().toLowerCase();
+        const queryDigits = normalizePhoneDigits(searchQuery);
+        const matchesName = (c.name || '').toLowerCase().includes(query);
+        const clientDigits = normalizePhoneDigits(c.phone);
+        const matchesPhone =
+          c.phone.includes(query) ||
+          (queryDigits.length > 0 && clientDigits.includes(queryDigits));
+        const matchesReq = (c.requirement || '').toLowerCase().includes(query);
         const matchesLoc = c.preferredLocations.some((loc) =>
           loc.toLowerCase().includes(query)
         );
@@ -436,17 +441,25 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       lastContactedAt: new Date().toISOString(),
     };
 
+    const displayName = getClientDisplayName(newClient);
+
     setClients((prev) => [newClient, ...prev]);
 
     // Log Activity
+    const reqPart = newClient.requirement.trim() ? ` for ${newClient.requirement.trim()}` : '';
+    const locPart =
+      newClient.preferredLocations.length > 0
+        ? ` (${newClient.preferredLocations.join(', ')})`
+        : '';
+
     const newActivity: Activity = {
       id: `act-${Date.now()}`,
       type: 'client_added',
-      title: 'New Client Enquiry Added',
-      description: `${newClient.name} added with requirement for ${newClient.requirement} (${newClient.preferredLocations.join(', ')}) via ${newClient.leadSource}.`,
+      title: 'New Client Added',
+      description: `${displayName} added${reqPart}${locPart} via ${newClient.leadSource}.`,
       timestamp: new Date().toISOString(),
       clientId: newClient.id,
-      clientName: newClient.name,
+      clientName: displayName,
     };
     setActivities((prev) => [newActivity, ...prev]);
 
@@ -455,14 +468,16 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const newFollowUp: FollowUp = {
         id: `fu-${Date.now()}`,
         clientId: newClient.id,
-        clientName: newClient.name,
+        clientName: displayName,
         clientPhone: newClient.phone,
         scheduledDate: newClient.nextFollowUpDate,
         dueTime: '11:00 AM',
         status: 'Pending',
         priority: newClient.interestLevel === 'Hot' ? 'High' : 'Medium',
-        note: `Initial follow-up for ${newClient.requirement}`,
-        propertyRequirement: newClient.requirement,
+        note: newClient.requirement.trim()
+          ? `Follow-up for ${newClient.requirement.trim()}`
+          : 'Initial follow-up call',
+        propertyRequirement: newClient.requirement.trim() || 'Not specified',
       };
       setFollowUps((prev) => [newFollowUp, ...prev]);
     }
@@ -471,13 +486,48 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const updateClient = (id: string, updates: Partial<Client>) => {
+    const existing = clients.find((c) => c.id === id);
+    const updated = existing ? { ...existing, ...updates } : null;
+
     setClients((prev) =>
       prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
     );
+
+    setSelectedClientForModal((prev) =>
+      prev && prev.id === id ? { ...prev, ...updates } : prev
+    );
+
+    if (updated && (updates.name !== undefined || updates.phone !== undefined)) {
+      const displayName = getClientDisplayName(updated);
+      setFollowUps((prev) =>
+        prev.map((fu) =>
+          fu.clientId === id
+            ? { ...fu, clientName: displayName, clientPhone: updated.phone }
+            : fu
+        )
+      );
+      setMeetings((prev) =>
+        prev.map((m) =>
+          m.clientId === id
+            ? { ...m, clientName: displayName, clientPhone: updated.phone }
+            : m
+        )
+      );
+      setDeals((prev) =>
+        prev.map((d) => (d.clientId === id ? { ...d, clientName: displayName } : d))
+      );
+      setActivities((prev) =>
+        prev.map((a) => (a.clientId === id ? { ...a, clientName: displayName } : a))
+      );
+      setInteractions((prev) =>
+        prev.map((i) => (i.clientId === id ? { ...i, clientName: displayName } : i))
+      );
+    }
   };
 
   const deleteClient = (id: string) => {
     setClients((prev) => prev.filter((c) => c.id !== id));
+    setSelectedClientForModal((prev) => (prev && prev.id === id ? null : prev));
   };
 
   const markFollowUpCompleted = (id: string) => {
@@ -553,8 +603,12 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // User correction #1: Manual activity logging after Call or WhatsApp interaction
   const logManualInteraction = (data: Omit<InteractionLog, 'id' | 'timestamp'>) => {
+    const client = clients.find((c) => c.id === data.clientId);
+    const displayName = client ? getClientDisplayName(client) : data.clientName;
+
     const newLog: InteractionLog = {
       ...data,
+      clientName: displayName,
       id: `int-${Date.now()}`,
       timestamp: new Date().toISOString(),
     };
@@ -568,33 +622,37 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
 
     // Create Activity entry
+    const noteText = newLog.notes ? ` — ${newLog.notes}` : '';
+    const followUpText = newLog.followUpDate
+      ? ` Follow-up: ${newLog.followUpDate}${newLog.followUpTime ? ` at ${newLog.followUpTime}` : ''}.`
+      : '';
+
     const newActivity: Activity = {
       id: `act-${Date.now()}`,
       type: newLog.type === 'Call' ? 'call' : 'whatsapp',
-      title: `${newLog.type} Logged: ${newLog.outcome}`,
-      description: `${newLog.clientName} – ${newLog.notes || 'No detailed note provided.'}${
-        newLog.followUpDate ? ` Next follow-up scheduled: ${newLog.followUpDate} ${newLog.followUpTime || ''}` : ''
-      }`,
+      title: `${newLog.type}: ${newLog.outcome}`,
+      description: `${displayName}${noteText}${followUpText}`,
       timestamp: newLog.timestamp,
       clientId: newLog.clientId,
-      clientName: newLog.clientName,
+      clientName: displayName,
     };
     setActivities((prev) => [newActivity, ...prev]);
 
     // If a follow up date was provided, create a pending follow-up entry
     if (newLog.followUpDate) {
-      const client = clients.find((c) => c.id === newLog.clientId);
       const newFollowUp: FollowUp = {
         id: `fu-${Date.now()}`,
         clientId: newLog.clientId,
-        clientName: newLog.clientName,
+        clientName: displayName,
         clientPhone: client?.phone || '',
         scheduledDate: newLog.followUpDate,
         dueTime: newLog.followUpTime || '11:00 AM',
         status: 'Pending',
         priority: 'High',
-        note: `Follow up after ${newLog.type} (${newLog.outcome}): ${newLog.notes}`,
-        propertyRequirement: client?.requirement || 'Property requirement',
+        note: newLog.notes
+          ? `${newLog.outcome}: ${newLog.notes}`
+          : `Follow-up after ${newLog.type.toLowerCase()} (${newLog.outcome})`,
+        propertyRequirement: client?.requirement || 'Not specified',
       };
       setFollowUps((prev) => [newFollowUp, ...prev]);
     }

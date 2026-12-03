@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { Button } from '../ui/Button';
 import { NotificationMenu } from './NotificationMenu';
-import { formatPhone } from '../../utils/formatters';
+import { formatPhone, getClientDisplayName } from '../../utils/formatters';
 import {
   Search,
   Plus,
@@ -178,10 +178,11 @@ export const Header: React.FC = () => {
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-[var(--color-ink)] truncate">
-                            {client.name}
+                            {getClientDisplayName(client)}
                           </p>
                           <p className="text-[11px] text-[var(--color-muted)] truncate">
-                            {client.requirement} · {client.preferredLocations[0] || ''}
+                            {client.requirement || 'Requirement not set'}
+                            {client.preferredLocations[0] ? ` · ${client.preferredLocations[0]}` : ''}
                           </p>
                         </div>
                         <span className="text-[11px] text-[var(--color-muted)] tabular-nums shrink-0">
@@ -348,10 +349,10 @@ export const Header: React.FC = () => {
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-[var(--color-ink)] truncate">
-                          {client.name}
+                          {getClientDisplayName(client)}
                         </p>
                         <p className="text-[11px] text-[var(--color-muted)] truncate">
-                          {client.requirement}
+                          {client.requirement || 'Requirement not set'}
                         </p>
                       </div>
                       <span className="text-[11px] text-[var(--color-muted)] tabular-nums shrink-0">

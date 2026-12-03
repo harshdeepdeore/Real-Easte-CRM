@@ -3,7 +3,7 @@ import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { DealStatusBadge, PaymentStatusBadge } from '../components/ui/Badge';
-import { formatINR, formatDisplayDate } from '../utils/formatters';
+import { formatINR, formatDisplayDate, getClientDisplayName } from '../utils/formatters';
 import type { DealStatus, BrokeragePaymentStatus, PeriodFilter } from '../types/crm';
 import {
   IndianRupee,
@@ -304,7 +304,7 @@ export const DealsRevenuePage: React.FC = () => {
               >
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} ({c.requirement})
+                    {getClientDisplayName(c)}{c.requirement ? ` (${c.requirement})` : ''}
                   </option>
                 ))}
               </select>
