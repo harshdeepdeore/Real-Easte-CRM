@@ -8,7 +8,13 @@ import { CalendarDays, Plus, MapPin, Clock, MessageSquare, Check, Building, X } 
 import type { Meeting } from '../types/crm';
 
 export const MeetingsPage: React.FC = () => {
-  const { meetings, clients, updateMeetingStatus, setInteractionModal } = useCrm();
+  const { meetings, clients, updateMeetingStatus, setInteractionModal, meetingsFilter, setMeetingsFilter } = useCrm();
+
+  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const displayedMeetings =
+    meetingsFilter === 'today'
+      ? meetings.filter((m) => m.date === todayStr && m.status !== 'Cancelled')
+      : meetings;
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
@@ -65,9 +71,35 @@ export const MeetingsPage: React.FC = () => {
         </Button>
       </div>
 
+      {meetingsFilter === 'today' && (
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-900">
+          <span className="font-medium">
+            Showing today’s scheduled site visits ({displayedMeetings.length})
+          </span>
+          <button
+            type="button"
+            onClick={() => setMeetingsFilter('all')}
+            className="font-semibold text-indigo-700 hover:text-indigo-900 underline-offset-2 hover:underline whitespace-nowrap"
+          >
+            Show all appointments
+          </button>
+        </div>
+      )}
+
       {/* Appointment Cards */}
+      {displayedMeetings.length === 0 ? (
+        <div className="bg-white rounded-xl border border-slate-200/90 p-10 text-center space-y-2">
+          <p className="text-sm font-semibold text-slate-800">No site visits scheduled for today</p>
+          <p className="text-xs text-slate-500">View all upcoming appointments or schedule a new visit.</p>
+          {meetingsFilter === 'today' && (
+            <Button variant="secondary" size="sm" onClick={() => setMeetingsFilter('all')}>
+              Show All Appointments
+            </Button>
+          )}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {meetings.map((meeting) => (
+        {displayedMeetings.map((meeting) => (
           <div
             key={meeting.id}
             className="p-4 rounded-xl border border-slate-200/90 bg-white shadow-subtle hover:shadow-card transition-all space-y-3 flex flex-col justify-between"
@@ -154,6 +186,7 @@ export const MeetingsPage: React.FC = () => {
           </div>
         ))}
       </div>
+      )}
 
       {/* Add Site Visit Modal */}
       <Modal

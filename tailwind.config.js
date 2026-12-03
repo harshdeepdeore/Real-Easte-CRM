@@ -29,11 +29,18 @@ export default {
       },
       fontFamily: {
         sans: [
-          'Inter',
+          '"IBM Plex Sans"',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
           'Roboto',
+          'sans-serif',
+        ],
+        display: [
+          '"Plus Jakarta Sans"',
+          '"IBM Plex Sans"',
+          '-apple-system',
+          'BlinkMacSystemFont',
           'sans-serif',
         ],
       },

@@ -1,129 +1,100 @@
 import React from 'react';
 import { useCrm } from '../../context/CrmContext';
 import { formatINR } from '../../utils/formatters';
-import { Share2, ArrowRight, Sparkles, ExternalLink } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 export const LeadSourceSection: React.FC = () => {
-  const { leadSourceStats, setActivePage, simulateMockLeadInflux } = useCrm();
+  const { leadSourceStats, setActivePage } = useCrm();
 
-  const sourceColorMap: Record<string, string> = {
-    MagicBricks: 'bg-rose-500',
-    'Meta Ads': 'bg-blue-600',
-    '99acres': 'bg-emerald-600',
+  const activeSources = leadSourceStats.filter((item) => item.count > 0);
+
+  const barShadeMap: Record<string, string> = {
+    MagicBricks: 'bg-indigo-600',
+    'Meta Ads': 'bg-indigo-400',
+    Referral: 'bg-emerald-600',
+    '99acres': 'bg-sky-600',
     'Housing.com': 'bg-amber-500',
-    Referral: 'bg-indigo-600',
-    'Walk-in': 'bg-purple-600',
-    Website: 'bg-teal-600',
-    Other: 'bg-slate-400',
+    'Walk-in': 'bg-slate-600',
+    Website: 'bg-slate-400',
+    Other: 'bg-slate-300',
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-subtle p-5 space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <Share2 className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 tracking-tight flex items-center gap-2">
-              Lead Sources & Channel Performance
-            </h3>
-            <p className="text-xs text-slate-500">
-              Acquisition distribution across property portals, paid campaigns, and direct referrals
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={simulateMockLeadInflux}
-            className="text-xs px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors font-medium flex items-center gap-1 border border-indigo-200/60"
-            title="Inject simulated inquiry from a random portal"
-          >
-            <Sparkles className="w-3 h-3 text-indigo-500" />
-            <span>Simulate Lead</span>
-          </button>
+    <div className="h-full bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] p-4 sm:p-5 space-y-4 flex flex-col justify-between">
+      <div className="space-y-4">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-sm font-semibold text-[var(--color-ink)] tracking-tight">
+            Lead Sources
+          </h3>
 
           <button
             type="button"
             onClick={() => setActivePage('lead-sources')}
-            className="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] whitespace-nowrap shrink-0"
           >
-            <span>Details</span>
-            <ExternalLink className="w-3 h-3" />
+            <span>Channel ROI</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
-      </div>
 
-      {/* Visual Stacked Progress Bar */}
-      <div className="space-y-1.5">
-        <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden flex">
-          {leadSourceStats.map((item) => (
-            <div
-              key={item.source}
-              style={{ width: `${Math.max(item.percentage, 2)}%` }}
-              className={`${sourceColorMap[item.source] || 'bg-slate-400'} h-full transition-all`}
-              title={`${item.source}: ${item.count} leads (${item.percentage}%)`}
-            />
-          ))}
-        </div>
-        <p className="text-[10px] text-slate-400 text-right">
-          Hover segments for portal distribution share
-        </p>
-      </div>
-
-      {/* Grid of Sources */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-        {leadSourceStats.map((item) => (
+        {/* Stacked Distribution Track */}
+        {activeSources.length > 0 && (
           <div
-            key={item.source}
-            className="p-3 rounded-lg border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition-all space-y-1.5"
+            className="h-2 w-full bg-[var(--color-surface-muted)] rounded-full overflow-hidden flex"
+            aria-label="Lead distribution across sources"
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    sourceColorMap[item.source] || 'bg-slate-400'
-                  }`}
-                />
-                <span className="text-xs font-semibold text-slate-900 truncate">
-                  {item.source}
-                </span>
-              </div>
-              <span className="text-xs font-bold text-slate-800">
-                {item.count}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span>Share: {item.percentage}%</span>
-              <span>Hot: {item.hotLeads}</span>
-            </div>
-
-            {item.totalBrokerage > 0 && (
-              <div className="pt-1 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">Earned:</span>
-                <span className="font-semibold text-emerald-700">
-                  {formatINR(item.totalBrokerage, true)}
-                </span>
-              </div>
-            )}
+            {activeSources.map((item) => (
+              <div
+                key={item.source}
+                style={{ width: `${Math.max(item.percentage, 3)}%` }}
+                className={`${barShadeMap[item.source] || 'bg-slate-400'} h-full`}
+                title={`${item.source}: ${item.count} leads (${item.percentage}%)`}
+              />
+            ))}
           </div>
-        ))}
-      </div>
+        )}
 
-      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Demo environment: Simulated portal lead feeds</span>
-        <button
-          type="button"
-          onClick={() => setActivePage('lead-sources')}
-          className="text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
-        >
-          <span>View acquisition ROI & channel metrics</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
+        {/* Compact Source Rows */}
+        {activeSources.length === 0 ? (
+          <p className="py-6 text-center text-xs text-[var(--color-muted)]">
+            No lead source records available.
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--color-rule)]">
+            {activeSources.map((item) => (
+              <div
+                key={item.source}
+                className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      barShadeMap[item.source] || 'bg-slate-400'
+                    }`}
+                  />
+                  <span className="font-medium text-[var(--color-ink)] truncate">
+                    {item.source}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0 tabular-nums">
+                  {item.totalBrokerage > 0 && (
+                    <span className="text-[11px] font-medium text-[var(--color-success)]">
+                      {formatINR(item.totalBrokerage, true)}
+                    </span>
+                  )}
+                  <span className="text-[var(--color-muted)] w-9 text-right">
+                    {item.percentage}%
+                  </span>
+                  <span className="font-semibold text-[var(--color-ink)] w-6 text-right">
+                    {item.count}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

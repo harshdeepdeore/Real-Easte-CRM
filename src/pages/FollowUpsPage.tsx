@@ -22,9 +22,10 @@ export const FollowUpsPage: React.FC = () => {
     markFollowUpCompleted,
     addFollowUp,
     setInteractionModal,
+    followUpFilterTab: activeTab,
+    setFollowUpFilterTab: setActiveTab,
   } = useCrm();
 
-  const [activeTab, setActiveTab] = useState<'all' | 'overdue' | 'today' | 'upcoming' | 'completed'>('today');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   // Form state for new follow up

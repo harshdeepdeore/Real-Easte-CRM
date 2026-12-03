@@ -16,43 +16,26 @@ import type { ActivityType } from '../../types/crm';
 export const RecentActivitySection: React.FC = () => {
   const { recentActivities, clients, setSelectedClientForModal } = useCrm();
 
+  const latestActivities = recentActivities.slice(0, 4);
+
   const getActivityIcon = (type: ActivityType) => {
     switch (type) {
       case 'call':
-        return <Phone className="w-3.5 h-3.5 text-indigo-600" />;
+        return <Phone className="w-3 h-3 text-[var(--color-accent)]" />;
       case 'whatsapp':
-        return <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />;
+        return <MessageSquare className="w-3 h-3 text-[var(--color-success)]" />;
       case 'client_added':
-        return <UserPlus className="w-3.5 h-3.5 text-blue-600" />;
+        return <UserPlus className="w-3 h-3 text-[var(--color-ink-2)]" />;
       case 'meeting_scheduled':
-        return <Calendar className="w-3.5 h-3.5 text-purple-600" />;
+        return <Calendar className="w-3 h-3 text-[var(--color-accent)]" />;
       case 'site_visit_completed':
-        return <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />;
+        return <CheckCircle2 className="w-3 h-3 text-[var(--color-success)]" />;
       case 'deal_closed':
-        return <Award className="w-3.5 h-3.5 text-emerald-700" />;
+        return <Award className="w-3 h-3 text-[var(--color-success)]" />;
       case 'followup_completed':
-        return <Clock className="w-3.5 h-3.5 text-teal-600" />;
+        return <Clock className="w-3 h-3 text-[var(--color-ink-2)]" />;
       default:
-        return <ActivityIcon className="w-3.5 h-3.5 text-slate-500" />;
-    }
-  };
-
-  const getActivityBg = (type: ActivityType) => {
-    switch (type) {
-      case 'call':
-        return 'bg-indigo-50 border-indigo-200';
-      case 'whatsapp':
-        return 'bg-emerald-50 border-emerald-200';
-      case 'client_added':
-        return 'bg-blue-50 border-blue-200';
-      case 'meeting_scheduled':
-        return 'bg-purple-50 border-purple-200';
-      case 'site_visit_completed':
-        return 'bg-amber-50 border-amber-200';
-      case 'deal_closed':
-        return 'bg-emerald-100/60 border-emerald-300';
-      default:
-        return 'bg-slate-100 border-slate-200';
+        return <ActivityIcon className="w-3 h-3 text-[var(--color-muted)]" />;
     }
   };
 
@@ -65,77 +48,71 @@ export const RecentActivitySection: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-subtle p-5">
+    <div className="bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <ActivityIcon className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 tracking-tight">
-              Audit Trail & Activity Stream
-            </h3>
-            <p className="text-xs text-slate-500">
-              Live chronological feed of broker interactions, status updates, and logged milestones
-            </p>
-          </div>
-        </div>
-
-        <span className="text-xs text-slate-400">
-          Latest {recentActivities.length} logs
+      <div className="px-4 sm:px-5 py-3 border-b border-[var(--color-rule)] flex items-center justify-between gap-2">
+        <h2 className="font-display text-sm font-semibold text-[var(--color-ink)] tracking-tight">
+          Recent Activity
+        </h2>
+        <span className="text-xs text-[var(--color-muted)] tabular-nums">
+          Latest {latestActivities.length}
         </span>
       </div>
 
-      {/* Timeline List */}
-      <div className="space-y-3 relative before:absolute before:inset-0 before:left-3.5 before:w-0.5 before:bg-slate-100 before:z-0">
-        {recentActivities.map((act) => (
-          <div
-            key={act.id}
-            className="flex items-start gap-3 relative z-10 group"
-          >
-            {/* Timeline icon dot */}
-            <div
-              className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 shadow-sm ${getActivityBg(
-                act.type
-              )}`}
-            >
-              {getActivityIcon(act.type)}
-            </div>
+      {/* Compact Quiet Timeline */}
+      {latestActivities.length === 0 ? (
+        <div className="px-4 py-8 text-center text-xs text-[var(--color-muted)]">
+          No recent activity recorded yet.
+        </div>
+      ) : (
+        <ol className="px-4 sm:px-5 py-3.5 space-y-3.5">
+          {latestActivities.map((act, index) => {
+            const isLast = index === latestActivities.length - 1;
+            const hasLinkedClient = Boolean(act.clientId && clients.some((c) => c.id === act.clientId));
 
-            {/* Content card */}
-            <div className="flex-1 min-w-0 p-3 rounded-lg border border-slate-200/70 bg-white group-hover:bg-slate-50/70 transition-colors">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-900">
-                  {act.title}
+            return (
+              <li key={act.id} className="relative flex items-start gap-3">
+                {/* Vertical connector line */}
+                {!isLast && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[11px] top-6 bottom-[-14px] w-px bg-[var(--color-rule)]"
+                  />
+                )}
+
+                <span className="w-6 h-6 rounded-full bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] flex items-center justify-center shrink-0 relative z-10 mt-0.5">
+                  {getActivityIcon(act.type)}
                 </span>
-                <span className="text-[10px] text-slate-400 shrink-0 font-mono">
-                  {formatRelativeTime(act.timestamp)}
-                </span>
-              </div>
 
-              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                {act.description}
-              </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-xs font-medium text-[var(--color-ink)] truncate">
+                      {act.title}
+                    </p>
+                    <span className="text-[11px] text-[var(--color-muted)] tabular-nums whitespace-nowrap shrink-0">
+                      {formatRelativeTime(act.timestamp)}
+                    </span>
+                  </div>
 
-              {act.clientName && (
-                <div className="mt-1.5 pt-1 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">
-                    Client:{' '}
+                  <p className="text-xs text-[var(--color-muted)] mt-0.5 line-clamp-1">
+                    {act.description}
+                  </p>
+
+                  {act.clientName && hasLinkedClient && (
                     <button
                       type="button"
                       onClick={() => handleClientClick(act.clientId)}
-                      className="text-indigo-600 hover:text-indigo-800 font-medium underline-offset-2 hover:underline"
+                      className="text-[11px] font-medium text-[var(--color-accent)] hover:underline mt-0.5"
                     >
                       {act.clientName}
                     </button>
-                  </span>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </div>
   );
 };

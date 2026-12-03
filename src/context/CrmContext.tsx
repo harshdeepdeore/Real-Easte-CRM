@@ -34,6 +34,9 @@ type ActivePage =
   | 'lead-sources'
   | 'settings';
 
+export type FollowUpTabFilter = 'all' | 'overdue' | 'today' | 'upcoming' | 'completed';
+export type MeetingsDateFilter = 'all' | 'today';
+
 interface InteractionModalState {
   client: Client;
   type: InteractionType;
@@ -55,6 +58,12 @@ interface CrmContextType {
   setSidebarCollapsed: (collapsed: boolean | ((prev: boolean) => boolean)) => void;
   mobileMenuOpen: boolean;
   setMobileMenuOpen: (open: boolean) => void;
+  followUpFilterTab: FollowUpTabFilter;
+  setFollowUpFilterTab: (tab: FollowUpTabFilter) => void;
+  meetingsFilter: MeetingsDateFilter;
+  setMeetingsFilter: (filter: MeetingsDateFilter) => void;
+  storageError: string | null;
+  clearStorageError: () => void;
 
   // Search & Filters
   searchQuery: string;
@@ -99,6 +108,7 @@ interface CrmContextType {
   dailyPriorityClients: Client[];
   todayFollowUps: FollowUp[];
   overdueFollowUps: FollowUp[];
+  todayMeetings: Meeting[];
   upcomingMeetings: Meeting[];
   revenueStats: RevenueStats;
   leadSourceStats: LeadSourceStat[];
@@ -126,11 +136,13 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   }
 }
 
-function saveToStorage<T>(key: string, data: T): void {
+function saveToStorage<T>(key: string, data: T): string | null {
   try {
     localStorage.setItem(key, JSON.stringify(data));
+    return null;
   } catch (err) {
     console.error(`Failed to save to localStorage [${key}]:`, err);
+    return 'Could not save changes to browser storage. Your browser storage may be full or restricted.';
   }
 }
 
@@ -155,30 +167,40 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     loadFromStorage(STORAGE_KEYS.INTERACTIONS, [])
   );
 
-  // Sync to localStorage
-  useEffect(() => {
-    saveToStorage(STORAGE_KEYS.CLIENTS, clients);
-  }, [clients]);
-  useEffect(() => {
-    saveToStorage(STORAGE_KEYS.FOLLOW_UPS, followUps);
-  }, [followUps]);
-  useEffect(() => {
-    saveToStorage(STORAGE_KEYS.MEETINGS, meetings);
-  }, [meetings]);
-  useEffect(() => {
-    saveToStorage(STORAGE_KEYS.DEALS, deals);
-  }, [deals]);
-  useEffect(() => {
-    saveToStorage(STORAGE_KEYS.ACTIVITIES, activities);
-  }, [activities]);
-  useEffect(() => {
-    saveToStorage(STORAGE_KEYS.INTERACTIONS, interactions);
-  }, [interactions]);
-
   // UI state
   const [activePage, setActivePage] = useState<ActivePage>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [followUpFilterTab, setFollowUpFilterTab] = useState<FollowUpTabFilter>('today');
+  const [meetingsFilter, setMeetingsFilter] = useState<MeetingsDateFilter>('all');
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const clearStorageError = () => setStorageError(null);
+
+  // Sync to localStorage
+  useEffect(() => {
+    const err = saveToStorage(STORAGE_KEYS.CLIENTS, clients);
+    if (err) setStorageError(err);
+  }, [clients]);
+  useEffect(() => {
+    const err = saveToStorage(STORAGE_KEYS.FOLLOW_UPS, followUps);
+    if (err) setStorageError(err);
+  }, [followUps]);
+  useEffect(() => {
+    const err = saveToStorage(STORAGE_KEYS.MEETINGS, meetings);
+    if (err) setStorageError(err);
+  }, [meetings]);
+  useEffect(() => {
+    const err = saveToStorage(STORAGE_KEYS.DEALS, deals);
+    if (err) setStorageError(err);
+  }, [deals]);
+  useEffect(() => {
+    const err = saveToStorage(STORAGE_KEYS.ACTIVITIES, activities);
+    if (err) setStorageError(err);
+  }, [activities]);
+  useEffect(() => {
+    const err = saveToStorage(STORAGE_KEYS.INTERACTIONS, interactions);
+    if (err) setStorageError(err);
+  }, [interactions]);
 
   // Filters & search
   const [searchQuery, setSearchQuery] = useState('');
@@ -250,7 +272,14 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return { todayFollowUps: todayList, overdueFollowUps: overdueList };
   }, [followUps]);
 
-  // Derived: Upcoming Meetings (next 3-5)
+  // Derived: Today's & Upcoming Meetings
+  const todayMeetings = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    return [...meetings]
+      .filter((m) => m.date === todayStr && m.status !== 'Cancelled')
+      .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+  }, [meetings]);
+
   const upcomingMeetings = useMemo(() => {
     return [...meetings]
       .filter((m) => m.status !== 'Cancelled')
@@ -626,6 +655,12 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setSidebarCollapsed,
         mobileMenuOpen,
         setMobileMenuOpen,
+        followUpFilterTab,
+        setFollowUpFilterTab,
+        meetingsFilter,
+        setMeetingsFilter,
+        storageError,
+        clearStorageError,
         searchQuery,
         setSearchQuery,
         clientInterestFilter,
@@ -656,6 +691,7 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         dailyPriorityClients,
         todayFollowUps,
         overdueFollowUps,
+        todayMeetings,
         upcomingMeetings,
         revenueStats,
         leadSourceStats,

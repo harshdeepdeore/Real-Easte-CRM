@@ -14,59 +14,60 @@ export const Badge: React.FC<BadgeProps> = ({
   size = 'md',
   className = '',
 }) => {
-  const sizeClasses = size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs font-medium';
+  const sizeClasses = size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-0.5 text-xs font-medium';
 
   const variantClasses = {
-    default: 'bg-slate-100 text-slate-700 border border-slate-200',
-    hot: 'bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold',
-    warm: 'bg-amber-50 text-amber-700 border border-amber-200/80 font-semibold',
-    cold: 'bg-sky-50 text-sky-700 border border-sky-200/80 font-semibold',
-    neutral: 'bg-slate-100 text-slate-600 border border-slate-200',
-    success: 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold',
-    warning: 'bg-amber-50 text-amber-800 border border-amber-200 font-semibold',
-    info: 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold',
-    purple: 'bg-purple-50 text-purple-700 border border-purple-200 font-semibold',
+    default: 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-2)] border border-[var(--color-rule)]',
+    hot: 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)] font-medium',
+    warm: 'bg-[var(--color-warn-soft)] text-[var(--color-warn)] border border-[var(--color-warn-border)] font-medium',
+    cold: 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-2)] border border-[var(--color-rule)] font-medium',
+    neutral: 'bg-[var(--color-surface-subtle)] text-[var(--color-muted)] border border-[var(--color-rule)]',
+    success: 'bg-[var(--color-success-soft)] text-[var(--color-success)] border border-[var(--color-success-border)] font-medium',
+    warning: 'bg-[var(--color-warn-soft)] text-[var(--color-warn)] border border-[var(--color-warn-border)] font-medium',
+    info: 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border border-[var(--color-accent-border)] font-medium',
+    purple: 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border border-[var(--color-accent-border)] font-medium',
   }[variant];
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full transition-colors ${sizeClasses} ${variantClasses} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full whitespace-nowrap transition-colors duration-150 ${sizeClasses} ${variantClasses} ${className}`}
     >
       {children}
     </span>
   );
 };
 
-export const InterestBadge: React.FC<{ level: InterestLevel; size?: 'sm' | 'md' }> = ({
+export const InterestBadge: React.FC<{ level: InterestLevel; size?: 'sm' | 'md'; compact?: boolean }> = ({
   level,
   size = 'md',
+  compact = false,
 }) => {
   switch (level) {
     case 'Hot':
       return (
         <Badge variant="hot" size={size}>
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-          Hot Lead
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-danger)] shrink-0" />
+          {compact ? 'Hot' : 'Hot Lead'}
         </Badge>
       );
     case 'Warm':
       return (
         <Badge variant="warm" size={size}>
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-          Warm Lead
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-warn)] shrink-0" />
+          {compact ? 'Warm' : 'Warm Lead'}
         </Badge>
       );
     case 'Cold':
       return (
         <Badge variant="cold" size={size}>
-          <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-          Cold Lead
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-muted)] shrink-0" />
+          {compact ? 'Cold' : 'Cold Lead'}
         </Badge>
       );
     case 'Not Interested':
       return (
         <Badge variant="neutral" size={size}>
-          <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-muted)] shrink-0" />
           Not Interested
         </Badge>
       );
@@ -80,10 +81,10 @@ export const PipelineBadge: React.FC<{ stage: PipelineStage; size?: 'sm' | 'md' 
   const stageVariantMap: Record<PipelineStage, 'default' | 'info' | 'purple' | 'warning' | 'success' | 'neutral'> = {
     New: 'info',
     Contacted: 'default',
-    Qualified: 'purple',
+    Qualified: 'info',
     'Visit Scheduled': 'warning',
     Visited: 'warning',
-    Negotiation: 'purple',
+    Negotiation: 'info',
     Closed: 'success',
     Lost: 'neutral',
   };

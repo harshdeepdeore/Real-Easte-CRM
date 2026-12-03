@@ -1,9 +1,8 @@
 import React from 'react';
 import { useCrm } from '../../context/CrmContext';
-import { Button } from '../ui/Button';
 import { formatDisplayDate } from '../../utils/formatters';
 import { buildWhatsAppUrl, getMeetingConfirmationMessage } from '../../utils/whatsapp';
-import { CalendarDays, MapPin, Clock, MessageSquare, Check, ArrowRight, Building } from 'lucide-react';
+import { CalendarDays, MapPin, Check, MessageSquare, ArrowRight } from 'lucide-react';
 import type { Meeting } from '../../types/crm';
 
 export const UpcomingMeetingsSection: React.FC = () => {
@@ -13,7 +12,12 @@ export const UpcomingMeetingsSection: React.FC = () => {
     setInteractionModal,
     clients,
     setActivePage,
+    setMeetingsFilter,
   } = useCrm();
+
+  const nextVisits = upcomingMeetings
+    .filter((m) => m.status !== 'Completed' && m.status !== 'Cancelled')
+    .slice(0, 3);
 
   const handleSendConfirmation = (meeting: Meeting) => {
     const message = getMeetingConfirmationMessage(
@@ -27,7 +31,6 @@ export const UpcomingMeetingsSection: React.FC = () => {
     const url = buildWhatsAppUrl(meeting.clientPhone, message);
     window.open(url, '_blank');
 
-    // Also trigger log interaction
     const client = clients.find((c) => c.id === meeting.clientId);
     if (client) {
       setInteractionModal({ client, type: 'WhatsApp' });
@@ -35,118 +38,130 @@ export const UpcomingMeetingsSection: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-subtle p-5">
+    <div className="bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] overflow-hidden">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <CalendarDays className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 tracking-tight flex items-center gap-2">
-              Upcoming Meetings & Site Visits
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
-                {upcomingMeetings.length} scheduled
-              </span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Site walkthroughs, sample flat tours, and developer negotiation meetings
-            </p>
-          </div>
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--color-rule)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="font-display text-[15px] font-semibold text-[var(--color-ink)] tracking-tight truncate">
+            Upcoming Site Visits
+          </h2>
+          {nextVisits.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--color-surface-subtle)] text-[var(--color-muted)] border border-[var(--color-rule)] tabular-nums">
+              {nextVisits.length}
+            </span>
+          )}
         </div>
 
         <button
           type="button"
-          onClick={() => setActivePage('meetings')}
-          className="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1 self-start sm:self-auto"
+          onClick={() => {
+            setMeetingsFilter('all');
+            setActivePage('meetings');
+          }}
+          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] whitespace-nowrap shrink-0 touch-hit"
         >
-          <span>View calendar</span>
-          <ArrowRight className="w-3 h-3" />
+          <span>View all</span>
+          <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Appointments List */}
-      {upcomingMeetings.length === 0 ? (
-        <div className="py-8 text-center text-slate-400 text-xs">
-          No site visits scheduled for the upcoming days.
+      {/* Empty State */}
+      {nextVisits.length === 0 ? (
+        <div className="px-5 py-8 text-center space-y-2.5">
+          <CalendarDays className="w-5 h-5 text-[var(--color-muted)] mx-auto" />
+          <p className="text-xs font-medium text-[var(--color-ink-2)]">
+            No upcoming site visits scheduled
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setMeetingsFilter('all');
+              setActivePage('meetings');
+            }}
+            className="text-xs font-medium text-[var(--color-accent)] hover:underline"
+          >
+            Open appointments
+          </button>
         </div>
       ) : (
-        <div className="space-y-3">
-          {upcomingMeetings.map((meeting) => (
-            <div
-              key={meeting.id}
-              className="p-3.5 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50/70 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
-            >
-              <div className="space-y-1.5 flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-900">
-                    {meeting.clientName}
-                  </span>
-                  <span className="text-xs text-slate-500 font-mono">
-                    {meeting.clientPhone}
-                  </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
-                    {meeting.type}
-                  </span>
-                  <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
-                    meeting.status === 'Confirmed'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border border-amber-200'
-                  }`}>
+        <div className="divide-y divide-[var(--color-rule)]">
+          {nextVisits.map((meeting) => {
+            const isConfirmed = meeting.status === 'Confirmed';
+
+            return (
+              <div
+                key={meeting.id}
+                className="px-4 sm:px-5 py-3.5 hover:bg-[var(--color-surface-subtle)]/60 transition-colors space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--color-ink)] truncate">
+                      {meeting.clientName}
+                    </p>
+                    <p className="text-xs text-[var(--color-ink-2)] truncate mt-0.5">
+                      {meeting.propertyName}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 border ${
+                      isConfirmed
+                        ? 'bg-[var(--color-success-soft)] text-[var(--color-success)] border-[var(--color-success-border)]'
+                        : 'bg-[var(--color-warn-soft)] text-[var(--color-warn)] border-[var(--color-warn-border)]'
+                    }`}
+                  >
                     {meeting.status}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                  <span className="font-medium text-slate-800 flex items-center gap-1">
-                    <Building className="w-3.5 h-3.5 text-slate-400" />
-                    {meeting.propertyName}
-                  </span>
-                  <span className="text-slate-400">•</span>
-                  <span className="flex items-center gap-1 text-slate-500">
-                    <MapPin className="w-3 h-3 text-slate-400" />
-                    {meeting.location}
-                  </span>
-                  <span className="text-slate-400">•</span>
-                  <span className="flex items-center gap-1 font-semibold text-indigo-700">
-                    <Clock className="w-3 h-3 text-indigo-500" />
-                    {formatDisplayDate(meeting.date)} at {meeting.time}
-                  </span>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs text-[var(--color-muted)] flex items-center gap-1 truncate">
+                      <MapPin className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{meeting.location}</span>
+                    </p>
+                    <p className="text-xs font-medium text-[var(--color-ink)] tabular-nums">
+                      {formatDisplayDate(meeting.date)} · {meeting.time}
+                    </p>
+                  </div>
+
+                  {/* Compact Confirmation Action */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {!isConfirmed ? (
+                      <button
+                        type="button"
+                        onClick={() => updateMeetingStatus(meeting.id, 'Confirmed')}
+                        className="h-8 px-2.5 rounded-lg border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent)] text-xs font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-ink)] inline-flex items-center gap-1 whitespace-nowrap transition-colors touch-hit"
+                      >
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span>Confirm</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => updateMeetingStatus(meeting.id, 'Completed')}
+                        title="Mark visit completed"
+                        className="h-8 px-2.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-subtle)] text-xs font-medium text-[var(--color-ink-2)] inline-flex items-center gap-1 whitespace-nowrap transition-colors touch-hit"
+                      >
+                        <Check className="w-3.5 h-3.5 text-[var(--color-success)] shrink-0" />
+                        <span>Done</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleSendConfirmation(meeting)}
+                      title="Send WhatsApp confirmation"
+                      aria-label={`Send WhatsApp confirmation to ${meeting.clientName}`}
+                      className="h-8 w-8 rounded-lg border border-[var(--color-success-border)] bg-[var(--color-success-soft)]/50 hover:bg-[var(--color-success-soft)] text-[var(--color-success)] inline-flex items-center justify-center transition-colors touch-hit"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-
-                {meeting.notes && (
-                  <p className="text-xs text-slate-500 italic">
-                    "{meeting.notes}"
-                  </p>
-                )}
               </div>
-
-              {/* Actions */}
-              <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<MessageSquare className="w-3.5 h-3.5 text-emerald-600" />}
-                  onClick={() => handleSendConfirmation(meeting)}
-                  className="text-xs text-emerald-700 hover:text-emerald-800 bg-emerald-50/30 border-emerald-200"
-                >
-                  Send Confirmation
-                </Button>
-
-                {meeting.status !== 'Completed' && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => updateMeetingStatus(meeting.id, 'Completed')}
-                    leftIcon={<Check className="w-3.5 h-3.5 text-slate-500" />}
-                    className="text-xs"
-                  >
-                    Mark Done
-                  </Button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
