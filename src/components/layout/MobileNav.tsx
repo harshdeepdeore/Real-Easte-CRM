@@ -1,34 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useCrm } from '../../context/CrmContext';
+import type { ActivePage } from '../../context/CrmContext';
 import {
   LayoutDashboard,
   Users,
   Clock,
   CalendarDays,
   Kanban,
-  IndianRupee,
+  Briefcase,
   Share2,
   Settings,
   X,
   Building2,
   MoreHorizontal,
-  Sparkles,
-  RotateCcw,
+  LogOut,
 } from 'lucide-react';
 
-type NavPage =
-  | 'dashboard'
-  | 'clients'
-  | 'follow-ups'
-  | 'meetings'
-  | 'pipeline'
-  | 'deals'
-  | 'lead-sources'
-  | 'settings';
-
-const MORE_PAGES: NavPage[] = ['meetings', 'pipeline', 'deals', 'lead-sources', 'settings'];
+const MORE_PAGES: ActivePage[] = ['meetings', 'pipeline', 'deals', 'lead-sources', 'settings'];
 
 export const MobileNav: React.FC = () => {
+  const { profile, signOut } = useAuth();
   const {
     activePage,
     setActivePage,
@@ -38,11 +30,7 @@ export const MobileNav: React.FC = () => {
     overdueFollowUps,
     upcomingMeetings,
     setMeetingsFilter,
-    simulateMockLeadInflux,
-    resetToMockData,
   } = useCrm();
-
-  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -58,10 +46,10 @@ export const MobileNav: React.FC = () => {
   const activeUpcomingCount = upcomingMeetings.filter(
     (m) => m.status !== 'Completed' && m.status !== 'Cancelled'
   ).length;
-  const isMoreActive = MORE_PAGES.includes(activePage as NavPage);
+  const isMoreActive = MORE_PAGES.includes(activePage);
 
   const moreItems: {
-    id: NavPage;
+    id: ActivePage;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
@@ -73,18 +61,17 @@ export const MobileNav: React.FC = () => {
       badge: activeUpcomingCount > 0 ? activeUpcomingCount : undefined,
     },
     { id: 'pipeline', label: 'Pipeline', icon: Kanban },
-    { id: 'deals', label: 'Deals & Revenue', icon: IndianRupee },
+    { id: 'deals', label: 'Deals', icon: Briefcase },
     { id: 'lead-sources', label: 'Lead Sources', icon: Share2 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  const handleSelectPage = (page: NavPage) => {
+  const handleSelectPage = (page: ActivePage) => {
     if (page === 'meetings') {
       setMeetingsFilter('all');
     }
     setActivePage(page);
     setMobileMenuOpen(false);
-    setConfirmReset(false);
   };
 
   return (
@@ -92,14 +79,12 @@ export const MobileNav: React.FC = () => {
       {/* Mobile More Sheet / Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex justify-end">
-          {/* Backdrop */}
           <div
             className="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
 
-          {/* Clean Light Drawer Panel */}
           <div
             role="dialog"
             aria-modal="true"
@@ -111,11 +96,13 @@ export const MobileNav: React.FC = () => {
                 <div className="w-8 h-8 rounded-lg bg-[var(--color-accent)] flex items-center justify-center text-[var(--color-accent-ink)]">
                   <Building2 className="w-4 h-4" />
                 </div>
-                <div>
-                  <p className="font-display text-sm font-bold text-[var(--color-ink)] leading-tight">
-                    Prime Realty
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-bold text-[var(--color-ink)] leading-tight truncate">
+                    {profile.agencyName || 'Broker CRM'}
                   </p>
-                  <p className="text-[11px] text-[var(--color-muted)]">More Tools</p>
+                  <p className="text-[11px] text-[var(--color-muted)] truncate">
+                    {profile.brokerName}
+                  </p>
                 </div>
               </div>
               <button
@@ -166,122 +153,90 @@ export const MobileNav: React.FC = () => {
               })}
             </nav>
 
-            <div className="p-3 border-t border-[var(--color-rule)] space-y-2">
+            <div className="p-3 border-t border-[var(--color-rule)]">
               <button
                 type="button"
                 onClick={() => {
-                  simulateMockLeadInflux();
                   setMobileMenuOpen(false);
+                  void signOut();
                 }}
-                className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface-subtle)] hover:bg-[var(--color-surface-muted)] text-[var(--color-ink)] text-xs font-medium whitespace-nowrap transition-colors"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)]/50 text-[var(--color-danger)] text-xs font-semibold whitespace-nowrap transition-colors"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" />
-                <span>Simulate Inbound Lead</span>
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
               </button>
-
-              {!confirmReset ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="w-full min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-[var(--color-muted)] hover:text-[var(--color-ink)] whitespace-nowrap"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset demo data</span>
-                </button>
-              ) : (
-                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--color-danger-soft)] border border-[var(--color-danger-border)] text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetToMockData();
-                      setConfirmReset(false);
-                      setMobileMenuOpen(false);
-                    }}
-                    className="font-semibold text-[var(--color-danger)] whitespace-nowrap"
-                  >
-                    Confirm reset
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="text-[var(--color-muted)] whitespace-nowrap"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Mobile Bottom Navigation Bar — 4 primary items */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 bg-[var(--color-surface)] border-t border-[var(--color-rule)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 z-30"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--color-surface)] border-t border-[var(--color-rule)] px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
       >
-        <button
-          type="button"
-          onClick={() => setActivePage('dashboard')}
-          aria-current={activePage === 'dashboard' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-lg text-xs whitespace-nowrap transition-colors ${
-            activePage === 'dashboard'
-              ? 'text-[var(--color-accent)] font-semibold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <LayoutDashboard className="w-4 h-4 mb-0.5 shrink-0" />
-          <span>Dashboard</span>
-        </button>
+        <div className="grid grid-cols-4 h-14">
+          <button
+            type="button"
+            onClick={() => setActivePage('dashboard')}
+            aria-current={activePage === 'dashboard' ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activePage === 'dashboard'
+                ? 'text-[var(--color-accent)] font-semibold'
+                : 'text-[var(--color-muted)]'
+            }`}
+          >
+            <LayoutDashboard className="w-[18px] h-[18px]" />
+            <span>Dashboard</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActivePage('clients')}
-          aria-current={activePage === 'clients' ? 'page' : undefined}
-          className={`flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-lg text-xs whitespace-nowrap transition-colors ${
-            activePage === 'clients'
-              ? 'text-[var(--color-accent)] font-semibold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <Users className="w-4 h-4 mb-0.5 shrink-0" />
-          <span>Clients</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setActivePage('clients')}
+            aria-current={activePage === 'clients' ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activePage === 'clients'
+                ? 'text-[var(--color-accent)] font-semibold'
+                : 'text-[var(--color-muted)]'
+            }`}
+          >
+            <Users className="w-[18px] h-[18px]" />
+            <span>Clients</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActivePage('follow-ups')}
-          aria-current={activePage === 'follow-ups' ? 'page' : undefined}
-          className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-lg text-xs whitespace-nowrap transition-colors ${
-            activePage === 'follow-ups'
-              ? 'text-[var(--color-accent)] font-semibold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <Clock className="w-4 h-4 mb-0.5 shrink-0" />
-          <span>Follow-ups</span>
-          {totalPendingFollowUps > 0 && (
-            <span
-              className={`absolute top-1.5 right-[22%] w-2 h-2 rounded-full ${
-                overdueFollowUps.length > 0 ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-warn)]'
-              }`}
-            />
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => setActivePage('follow-ups')}
+            aria-current={activePage === 'follow-ups' ? 'page' : undefined}
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activePage === 'follow-ups'
+                ? 'text-[var(--color-accent)] font-semibold'
+                : 'text-[var(--color-muted)]'
+            }`}
+          >
+            <div className="relative">
+              <Clock className="w-[18px] h-[18px]" />
+              {totalPendingFollowUps > 0 && (
+                <span className="absolute -top-1 -right-2 w-2 h-2 rounded-full bg-[var(--color-danger)] ring-2 ring-[var(--color-surface)]" />
+              )}
+            </div>
+            <span>Follow-ups</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          aria-expanded={mobileMenuOpen}
-          className={`flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-lg text-xs whitespace-nowrap transition-colors ${
-            isMoreActive || mobileMenuOpen
-              ? 'text-[var(--color-accent)] font-semibold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <MoreHorizontal className="w-4 h-4 mb-0.5 shrink-0" />
-          <span>More</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-expanded={mobileMenuOpen}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              isMoreActive || mobileMenuOpen
+                ? 'text-[var(--color-accent)] font-semibold'
+                : 'text-[var(--color-muted)]'
+            }`}
+          >
+            <MoreHorizontal className="w-[18px] h-[18px]" />
+            <span>More</span>
+          </button>
+        </div>
       </nav>
     </>
   );

@@ -1,12 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useCrm } from '../../context/CrmContext';
+import type { ActivePage } from '../../context/CrmContext';
 import {
   LayoutDashboard,
   Users,
   Clock,
   CalendarDays,
   Kanban,
-  IndianRupee,
+  Briefcase,
   Share2,
   Settings,
   ChevronLeft,
@@ -14,23 +16,13 @@ import {
   ChevronDown,
   Building2,
   MoreHorizontal,
-  Sparkles,
-  RotateCcw,
+  LogOut,
 } from 'lucide-react';
 
-type NavPage =
-  | 'dashboard'
-  | 'clients'
-  | 'follow-ups'
-  | 'meetings'
-  | 'pipeline'
-  | 'deals'
-  | 'lead-sources'
-  | 'settings';
-
-const MORE_PAGES: NavPage[] = ['meetings', 'pipeline', 'deals', 'lead-sources', 'settings'];
+const MORE_PAGES: ActivePage[] = ['meetings', 'pipeline', 'deals', 'lead-sources', 'settings'];
 
 export const Sidebar: React.FC = () => {
+  const { profile, signOut } = useAuth();
   const {
     activePage,
     setActivePage,
@@ -41,11 +33,9 @@ export const Sidebar: React.FC = () => {
     upcomingMeetings,
     clients,
     setMeetingsFilter,
-    simulateMockLeadInflux,
-    resetToMockData,
   } = useCrm();
 
-  const isMoreRouteActive = MORE_PAGES.includes(activePage as NavPage);
+  const isMoreRouteActive = MORE_PAGES.includes(activePage);
   const [moreExpanded, setMoreExpanded] = useState(isMoreRouteActive);
   const [prevMoreActive, setPrevMoreActive] = useState(isMoreRouteActive);
   if (isMoreRouteActive !== prevMoreActive) {
@@ -55,7 +45,6 @@ export const Sidebar: React.FC = () => {
     }
   }
   const [collapsedMoreOpen, setCollapsedMoreOpen] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const collapsedMoreRef = useRef<HTMLDivElement>(null);
 
@@ -68,7 +57,6 @@ export const Sidebar: React.FC = () => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCollapsedMoreOpen(false);
-        setConfirmReset(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -85,7 +73,7 @@ export const Sidebar: React.FC = () => {
   ).length;
 
   const primaryItems: {
-    id: NavPage;
+    id: ActivePage;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
@@ -103,7 +91,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   const moreItems: {
-    id: NavPage;
+    id: ActivePage;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
@@ -115,12 +103,12 @@ export const Sidebar: React.FC = () => {
       badge: activeUpcomingCount > 0 ? activeUpcomingCount : undefined,
     },
     { id: 'pipeline', label: 'Pipeline', icon: Kanban },
-    { id: 'deals', label: 'Deals & Revenue', icon: IndianRupee },
+    { id: 'deals', label: 'Deals', icon: Briefcase },
     { id: 'lead-sources', label: 'Lead Sources', icon: Share2 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
-  const handleNavigate = (page: NavPage) => {
+  const handleNavigate = (page: ActivePage) => {
     if (page === 'meetings') {
       setMeetingsFilter('all');
     }
@@ -144,10 +132,10 @@ export const Sidebar: React.FC = () => {
             </div>
             <div className="min-w-0">
               <p className="font-display text-sm font-bold text-[var(--color-ink)] tracking-tight truncate leading-tight">
-                Prime Realty
+                {profile.agencyName || 'Broker CRM'}
               </p>
               <p className="text-[11px] text-[var(--color-muted)] truncate">
-                Broker CRM
+                {profile.agencyName ? 'Broker CRM' : profile.brokerName}
               </p>
             </div>
           </div>
@@ -275,7 +263,7 @@ export const Sidebar: React.FC = () => {
             )}
           </button>
 
-          {/* Expanded inline items (standard desktop sidebar) */}
+          {/* Expanded inline items */}
           {!sidebarCollapsed && moreExpanded && (
             <div className="mt-1 ml-3 pl-2.5 border-l border-[var(--color-rule)] space-y-0.5">
               {moreItems.map((item) => {
@@ -348,62 +336,20 @@ export const Sidebar: React.FC = () => {
         </div>
       </nav>
 
-      {/* Quiet Demo Utility Controls */}
-      <div className="p-2.5 border-t border-[var(--color-rule)] space-y-1">
-        {!sidebarCollapsed ? (
-          <>
-            <button
-              type="button"
-              onClick={simulateMockLeadInflux}
-              title="Simulate a new inbound inquiry from property portals"
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface-subtle)] hover:bg-[var(--color-surface-muted)] text-[var(--color-ink-2)] hover:text-[var(--color-ink)] text-xs font-medium whitespace-nowrap transition-colors"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)] shrink-0" />
-              <span>Simulate Lead</span>
-            </button>
-
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] whitespace-nowrap transition-colors"
-              >
-                <RotateCcw className="w-3 h-3 shrink-0" />
-                <span>Reset demo data</span>
-              </button>
-            ) : (
-              <div className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-md bg-[var(--color-danger-soft)] border border-[var(--color-danger-border)] text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetToMockData();
-                    setConfirmReset(false);
-                  }}
-                  className="font-semibold text-[var(--color-danger)] hover:underline whitespace-nowrap"
-                >
-                  Confirm reset
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="text-[var(--color-muted)] hover:text-[var(--color-ink)] whitespace-nowrap"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={simulateMockLeadInflux}
-            title="Simulate Inbound Lead"
-            aria-label="Simulate Inbound Lead"
-            className="w-full p-2 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface-subtle)] hover:bg-[var(--color-surface-muted)] text-[var(--color-accent)] flex justify-center transition-colors"
-          >
-            <Sparkles className="w-4 h-4" />
-          </button>
-        )}
+      {/* Account Sign Out Footer */}
+      <div className="p-2.5 border-t border-[var(--color-rule)]">
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          title={sidebarCollapsed ? 'Sign Out' : undefined}
+          aria-label="Sign Out"
+          className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]/60 whitespace-nowrap transition-colors ${
+            sidebarCollapsed ? 'justify-center px-2' : ''
+          }`}
+        >
+          <LogOut className="w-3.5 h-3.5 shrink-0" />
+          {!sidebarCollapsed && <span>Sign Out</span>}
+        </button>
       </div>
     </aside>
   );

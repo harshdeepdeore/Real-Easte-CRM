@@ -9,7 +9,7 @@ import { useCrm } from '../../context/CrmContext';
 import { AlertCircle, X } from 'lucide-react';
 
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { storageError, clearStorageError, resetToMockData } = useCrm();
+  const { storageError, clearStorageError, refreshData } = useCrm();
 
   return (
     <div className="flex h-dvh w-full bg-[var(--color-paper)] text-[var(--color-ink)] overflow-x-clip font-sans">
@@ -37,17 +37,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   <button
                     type="button"
                     onClick={() => {
-                      resetToMockData();
                       clearStorageError();
+                      void refreshData();
                     }}
                     className="px-2.5 py-1 rounded-md bg-[var(--color-surface)] border border-[var(--color-danger-border)] text-[var(--color-danger)] font-medium hover:bg-[var(--color-surface-subtle)] whitespace-nowrap"
                   >
-                    Reset demo data
+                    Retry
                   </button>
                   <button
                     type="button"
                     onClick={clearStorageError}
-                    aria-label="Dismiss storage alert"
+                    aria-label="Dismiss error alert"
                     className="p-1 rounded-md hover:bg-[var(--color-surface)] transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />

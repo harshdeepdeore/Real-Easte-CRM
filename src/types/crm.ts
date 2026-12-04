@@ -1,20 +1,20 @@
 export type InterestLevel = 'Hot' | 'Warm' | 'Cold' | 'Not Interested';
 
-export type PipelineStage = 
-  | 'New' 
-  | 'Contacted' 
-  | 'Qualified' 
-  | 'Visit Scheduled' 
-  | 'Visited' 
-  | 'Negotiation' 
-  | 'Closed' 
+export type PipelineStage =
+  | 'New'
+  | 'Contacted'
+  | 'Qualified'
+  | 'Visit Scheduled'
+  | 'Visited'
+  | 'Negotiation'
+  | 'Closed'
   | 'Lost';
 
 export type DealStatus = 'In Progress' | 'Closed' | 'Cancelled';
 
 export type BrokeragePaymentStatus = 'Pending' | 'Partially Received' | 'Received';
 
-export type LeadSource = 
+export type LeadSource =
   | 'Meta Ads'
   | 'MagicBricks'
   | '99acres'
@@ -24,7 +24,7 @@ export type LeadSource =
   | 'Website'
   | 'Other';
 
-export type PropertyType = 
+export type PropertyType =
   | '1 BHK'
   | '2 BHK'
   | '3 BHK'
@@ -33,23 +33,32 @@ export type PropertyType =
   | 'Commercial Showroom'
   | 'Plot';
 
+export interface BrokerProfile {
+  brokerName: string;
+  agencyName: string;
+  reraNumber: string;
+  city: string;
+  followUpTemplate: string;
+  meetingTemplate: string;
+}
+
 export interface Client {
   id: string;
   name: string;
   phone: string;
-  email?: string;
+  email?: string | null;
   requirement: string;
   propertyType: PropertyType;
   preferredLocations: string[];
-  budgetMin: number; // in INR
-  budgetMax: number; // in INR
+  budgetMin?: number | null; // Optional in INR
+  budgetMax?: number | null; // Optional in INR
   interestLevel: InterestLevel;
   pipelineStage: PipelineStage;
   leadSource: LeadSource;
   notes: string;
   createdAt: string; // ISO string
-  lastContactedAt?: string; // ISO string
-  nextFollowUpDate?: string; // YYYY-MM-DD
+  lastContactedAt?: string | null; // ISO string
+  nextFollowUpDate?: string | null; // YYYY-MM-DD
   isPriority?: boolean;
 }
 
@@ -70,8 +79,8 @@ export interface InteractionLog {
   type: InteractionType;
   outcome: InteractionOutcome;
   notes: string;
-  followUpDate?: string;
-  followUpTime?: string;
+  followUpDate?: string | null;
+  followUpTime?: string | null;
   timestamp: string; // ISO string
 }
 
@@ -95,8 +104,8 @@ export interface Meeting {
   clientPhone: string;
   propertyName: string;
   location: string;
-  scheduledAt: string; // ISO or human format
-  date: string; // YYYY-MM-DD
+  scheduledAt: string; // ISO string
+  date: string; // Local YYYY-MM-DD
   time: string; // e.g. "03:00 PM"
   type: 'Site Visit' | 'Builder Meeting' | 'Documentation';
   status: 'Scheduled' | 'Confirmed' | 'Completed' | 'Cancelled';
@@ -110,25 +119,25 @@ export interface Deal {
   clientName: string;
   propertyName: string;
   unitDetails: string;
-  unitsSold: number;
-  propertyTransactionValue: number; // Total Property Price in INR (e.g. ₹1.25 Cr)
-  brokeragePercentage: number;      // e.g. 2.0%
-  agreedBrokerage: number;          // in INR (e.g. ₹2,50,000)
-  brokerageReceived: number;        // in INR (e.g. ₹1,50,000)
-  remainingBalance: number;         // in INR (agreed - received)
-  dealStatus: DealStatus;           // 'In Progress' | 'Closed' | 'Cancelled'
-  paymentStatus: BrokeragePaymentStatus; // 'Pending' | 'Partially Received' | 'Received'
-  dealDate: string;                 // YYYY-MM-DD
+  unitsSold?: number | null;
+  propertyTransactionValue?: number | null; // Optional INR
+  brokeragePercentage?: number | null;      // Optional %
+  agreedBrokerage?: number | null;          // Optional INR
+  brokerageReceived?: number | null;        // Optional INR
+  remainingBalance?: number | null;         // Optional INR
+  dealStatus: DealStatus;
+  paymentStatus?: BrokeragePaymentStatus | null; // Optional payment state
+  dealDate: string;                         // YYYY-MM-DD
   developerOrSeller: string;
 }
 
-export type ActivityType = 
-  | 'call' 
-  | 'whatsapp' 
-  | 'client_added' 
-  | 'meeting_scheduled' 
-  | 'site_visit_completed' 
-  | 'deal_closed' 
+export type ActivityType =
+  | 'call'
+  | 'whatsapp'
+  | 'client_added'
+  | 'meeting_scheduled'
+  | 'site_visit_completed'
+  | 'deal_closed'
   | 'followup_completed'
   | 'deal_created';
 
@@ -138,23 +147,8 @@ export interface Activity {
   title: string;
   description: string;
   timestamp: string; // ISO string
-  clientId?: string;
+  clientId?: string | null;
   clientName?: string;
-}
-
-export type PeriodFilter = 'week' | 'month' | 'year' | 'custom';
-
-export interface RevenueStats {
-  brokerageEarned: number;          // Total received brokerage in period
-  pendingBrokerage: number;         // Total pending brokerage balance in period
-  dealsClosed: number;              // Count of closed deals in period
-  unitsSold: number;                // Total units sold across closed deals in period
-  totalTransactionValue: number;    // Gross property transaction value in period
-  trendData: {
-    period: string;
-    brokerage: number;              // In Lakhs or INR
-    dealCount: number;
-  }[];
 }
 
 export interface LeadSourceStat {
@@ -163,5 +157,4 @@ export interface LeadSourceStat {
   percentage: number;
   hotLeads: number;
   closedDeals: number;
-  totalBrokerage: number;
 }

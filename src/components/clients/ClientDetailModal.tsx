@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useCrm } from '../../context/CrmContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -41,6 +42,7 @@ const ClientProfileContent: React.FC<{
   client: Client;
   onClose: () => void;
 }> = ({ client, onClose }) => {
+  const { profile } = useAuth();
   const {
     activities,
     followUps,
@@ -52,6 +54,7 @@ const ClientProfileContent: React.FC<{
 
   const [isEditing, setIsEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Edit form state initialized cleanly for this client key
   const [editName, setEditName] = useState(client.name);
@@ -63,10 +66,10 @@ const ClientProfileContent: React.FC<{
   const [editType, setEditType] = useState<PropertyType>(client.propertyType);
   const [editLocations, setEditLocations] = useState<string[]>(client.preferredLocations);
   const [editMinLakhs, setEditMinLakhs] = useState(
-    client.budgetMin > 0 ? String(Math.round(client.budgetMin / 100000)) : ''
+    client.budgetMin && client.budgetMin > 0 ? String(Math.round(client.budgetMin / 100000)) : ''
   );
   const [editMaxLakhs, setEditMaxLakhs] = useState(
-    client.budgetMax > 0 ? String(Math.round(client.budgetMax / 100000)) : ''
+    client.budgetMax && client.budgetMax > 0 ? String(Math.round(client.budgetMax / 100000)) : ''
   );
   const [editFollowUpDate, setEditFollowUpDate] = useState(client.nextFollowUpDate || '');
   const [editNotes, setEditNotes] = useState(client.notes || '');
@@ -87,9 +90,10 @@ const ClientProfileContent: React.FC<{
   };
 
   const handleWhatsApp = () => {
+    const sender = profile.agencyName || profile.brokerName || 'our office';
     const text = getClientFollowUpMessage(
       client.name,
-      'Prime Realty Partners',
+      sender,
       client.requirement,
       client.preferredLocations[0] || ''
     );
@@ -108,35 +112,37 @@ const ClientProfileContent: React.FC<{
     );
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPhone = editPhone.replace(/\D/g, '');
     if (!cleanPhone || (cleanPhone.length !== 10 && cleanPhone.length !== 12)) {
       setEditError('Enter a valid 10-digit Indian mobile number.');
       return;
     }
-    const minVal = editMinLakhs.trim() ? Number(editMinLakhs) : 0;
-    const maxVal = editMaxLakhs.trim() ? Number(editMaxLakhs) : 0;
-    if (minVal > 0 && maxVal > 0 && minVal > maxVal) {
+    const minVal = editMinLakhs.trim() ? Number(editMinLakhs) : null;
+    const maxVal = editMaxLakhs.trim() ? Number(editMaxLakhs) : null;
+    if (minVal !== null && maxVal !== null && minVal > maxVal) {
       setEditError('Max budget must be greater than or equal to min budget.');
       return;
     }
 
-    updateClient(client.id, {
+    setSavingEdit(true);
+    await updateClient(client.id, {
       name: editName.trim(),
       phone: cleanPhone,
-      email: editEmail.trim() || undefined,
+      email: editEmail.trim() || null,
       interestLevel: editInterest,
       pipelineStage: editStage,
       requirement: editReq.trim(),
       propertyType: editType,
       preferredLocations: editLocations,
-      budgetMin: minVal * 100000,
-      budgetMax: maxVal * 100000,
-      nextFollowUpDate: editFollowUpDate || undefined,
+      budgetMin: minVal !== null ? Math.round(minVal * 100000) : null,
+      budgetMax: maxVal !== null ? Math.round(maxVal * 100000) : null,
+      nextFollowUpDate: editFollowUpDate || null,
       notes: editNotes.trim(),
       isPriority: editInterest === 'Hot',
     });
+    setSavingEdit(false);
 
     setEditError('');
     setIsEditing(false);
@@ -393,8 +399,8 @@ const ClientProfileContent: React.FC<{
             <Button type="button" variant="secondary" onClick={() => setIsEditing(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Save Changes
+            <Button type="submit" variant="primary" disabled={savingEdit}>
+              {savingEdit ? 'Saving…' : 'Save Changes'}
             </Button>
           </div>
         </div>

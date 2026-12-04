@@ -8,7 +8,7 @@ import {
   UserPlus,
   Calendar,
   CheckCircle2,
-  Award,
+  Briefcase,
   Clock,
 } from 'lucide-react';
 import type { ActivityType } from '../../types/crm';
@@ -16,7 +16,7 @@ import type { ActivityType } from '../../types/crm';
 export const RecentActivitySection: React.FC = () => {
   const { recentActivities, clients, setSelectedClientForModal } = useCrm();
 
-  const latestActivities = recentActivities.slice(0, 4);
+  const latestActivities = recentActivities.slice(0, 5);
 
   const getActivityIcon = (type: ActivityType) => {
     switch (type) {
@@ -31,7 +31,8 @@ export const RecentActivitySection: React.FC = () => {
       case 'site_visit_completed':
         return <CheckCircle2 className="w-3 h-3 text-[var(--color-success)]" />;
       case 'deal_closed':
-        return <Award className="w-3 h-3 text-[var(--color-success)]" />;
+      case 'deal_created':
+        return <Briefcase className="w-3 h-3 text-[var(--color-ink-2)]" />;
       case 'followup_completed':
         return <Clock className="w-3 h-3 text-[var(--color-ink-2)]" />;
       default:
@@ -39,7 +40,7 @@ export const RecentActivitySection: React.FC = () => {
     }
   };
 
-  const handleClientClick = (clientId?: string) => {
+  const handleClientClick = (clientId?: string | null) => {
     if (!clientId) return;
     const client = clients.find((c) => c.id === clientId);
     if (client) {
@@ -52,7 +53,7 @@ export const RecentActivitySection: React.FC = () => {
       {/* Header */}
       <div className="px-4 sm:px-5 py-3 border-b border-[var(--color-rule)] flex items-center justify-between gap-2">
         <h2 className="font-display text-sm font-semibold text-[var(--color-ink)] tracking-tight">
-          Recent Activity
+          Recent Client Interactions
         </h2>
         <span className="text-xs text-[var(--color-muted)] tabular-nums">
           Latest {latestActivities.length}
@@ -62,7 +63,7 @@ export const RecentActivitySection: React.FC = () => {
       {/* Compact Quiet Timeline */}
       {latestActivities.length === 0 ? (
         <div className="px-4 py-8 text-center text-xs text-[var(--color-muted)]">
-          No recent activity recorded yet.
+          No client interactions logged yet.
         </div>
       ) : (
         <ol className="px-4 sm:px-5 py-3.5 space-y-3.5">
@@ -72,7 +73,6 @@ export const RecentActivitySection: React.FC = () => {
 
             return (
               <li key={act.id} className="relative flex items-start gap-3">
-                {/* Vertical connector line */}
                 {!isLast && (
                   <span
                     aria-hidden="true"

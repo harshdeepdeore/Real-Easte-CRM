@@ -1,16 +1,21 @@
 import React from 'react';
+import { useCrm } from '../context/CrmContext';
 import { SummaryCards } from '../components/dashboard/SummaryCards';
 import { DailyPrioritySection } from '../components/dashboard/DailyPrioritySection';
 import { UpcomingMeetingsSection } from '../components/dashboard/UpcomingMeetingsSection';
 import { RecentActivitySection } from '../components/dashboard/RecentActivitySection';
-import { RevenueDealsSection } from '../components/dashboard/RevenueDealsSection';
-import { LeadSourceSection } from '../components/dashboard/LeadSourceSection';
-import { DashboardSectionBoundary } from '../components/dashboard/DashboardStates';
+import { DashboardSectionBoundary, DashboardSkeleton } from '../components/dashboard/DashboardStates';
 
 export const DashboardPage: React.FC = () => {
+  const { isLoadingData, clients } = useCrm();
+
+  if (isLoadingData && clients.length === 0) {
+    return <DashboardSkeleton />;
+  }
+
   return (
     <div className="space-y-6">
-      {/* 1. Today's Overview — Three clickable action indicators */}
+      {/* 1. Today's Overview — Lead counts & daily action indicators */}
       <section aria-label="Today's Overview">
         <DashboardSectionBoundary sectionName="Today's Overview">
           <SummaryCards />
@@ -26,51 +31,21 @@ export const DashboardPage: React.FC = () => {
           </DashboardSectionBoundary>
         </section>
 
-        {/* Right Rail: Upcoming Site Visits + Quiet Recent Activity */}
+        {/* Right Rail: Upcoming Site Visits & Meetings + Recent Client Interactions */}
         <div className="xl:col-span-4 space-y-6 min-w-0">
-          <section aria-label="Upcoming Site Visits">
+          <section aria-label="Upcoming Site Visits and Meetings">
             <DashboardSectionBoundary sectionName="Upcoming Site Visits">
               <UpcomingMeetingsSection />
             </DashboardSectionBoundary>
           </section>
 
-          <section aria-label="Recent Activity">
-            <DashboardSectionBoundary sectionName="Recent Activity">
+          <section aria-label="Recent Client Interactions">
+            <DashboardSectionBoundary sectionName="Recent Client Interactions">
               <RecentActivitySection />
             </DashboardSectionBoundary>
           </section>
         </div>
       </div>
-
-      {/* 3. Secondary Business Insights — Lower on dashboard, visually quiet */}
-      <section
-        aria-label="Business Insights"
-        className="pt-6 border-t border-[var(--color-rule)] space-y-4"
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-display text-sm font-semibold text-[var(--color-ink-2)] tracking-tight">
-            Business Insights
-          </h2>
-          <span className="text-xs text-[var(--color-muted)]">
-            Brokerage & source performance
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-7 min-w-0">
-            <DashboardSectionBoundary sectionName="Brokerage Summary">
-              <RevenueDealsSection />
-            </DashboardSectionBoundary>
-          </div>
-          <div className="lg:col-span-5 min-w-0 flex">
-            <div className="w-full">
-              <DashboardSectionBoundary sectionName="Lead Sources">
-                <LeadSourceSection />
-              </DashboardSectionBoundary>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   );
 };

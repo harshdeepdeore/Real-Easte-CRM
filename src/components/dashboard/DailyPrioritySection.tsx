@@ -1,8 +1,15 @@
 import React, { useMemo, useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useCrm } from '../../context/CrmContext';
 import { InterestBadge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { formatPhone, formatDisplayDate, getClientDisplayName, hasClientName } from '../../utils/formatters';
+import {
+  formatPhone,
+  formatDisplayDate,
+  getClientDisplayName,
+  getLocalDateIso,
+  hasClientName,
+} from '../../utils/formatters';
 import { buildWhatsAppUrl, getClientFollowUpMessage } from '../../utils/whatsapp';
 import {
   Phone,
@@ -33,11 +40,8 @@ const INTEREST_RANK: Record<Client['interestLevel'], number> = {
   'Not Interested': 3,
 };
 
-function getTodayIso(): string {
-  return new Date().toISOString().split('T')[0];
-}
-
 export const DailyPrioritySection: React.FC = () => {
+  const { profile } = useAuth();
   const {
     clients,
     followUps,
@@ -50,7 +54,7 @@ export const DailyPrioritySection: React.FC = () => {
     setIsAddClientModalOpen,
   } = useCrm();
 
-  const [todayStr] = useState(getTodayIso);
+  const [todayStr] = useState(() => getLocalDateIso());
   const [showAllInline, setShowAllInline] = useState(false);
 
   const attentionItems = useMemo<AttentionItem[]>(() => {
@@ -116,11 +120,12 @@ export const DailyPrioritySection: React.FC = () => {
   };
 
   const handleWhatsApp = (client: Client) => {
+    const sender = profile.agencyName || profile.brokerName || 'our office';
     const text = getClientFollowUpMessage(
       client.name,
-      'Prime Realty Partners',
+      sender,
       client.requirement,
-      client.preferredLocations[0] || 'Pune'
+      client.preferredLocations[0] || ''
     );
     const url = buildWhatsAppUrl(client.phone, text);
     window.open(url, '_blank');

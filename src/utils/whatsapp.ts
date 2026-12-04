@@ -8,18 +8,17 @@ export function buildWhatsAppUrl(phone: string, message: string): string {
 
 export function getClientFollowUpMessage(
   clientName: string,
-  brokerName = 'Prime Realty Partners',
+  agencyOrBrokerName = 'our office',
   requirement = '',
   location = ''
 ): string {
+  const sender = agencyOrBrokerName.trim() || 'our office';
   const greeting = clientName.trim() ? `Hello ${clientName.trim()},` : 'Hello,';
   const reqPart = requirement.trim() ? ` regarding your requirement for ${requirement.trim()}` : '';
   const locPart = location.trim() ? ` in ${location.trim()}` : '';
-  return `${greeting} greetings from ${brokerName}! 
+  return `${greeting} greetings from ${sender}!
 
-I am following up${reqPart}${locPart}. We have received a few verified builder options with attractive payment plans and prime locations.
-
-Would you be available for a brief 2-minute call today to discuss details?`;
+Following up${reqPart}${locPart}. Let me know a convenient time for a brief call or site visit.`;
 }
 
 export function getMeetingConfirmationMessage(
@@ -28,28 +27,18 @@ export function getMeetingConfirmationMessage(
   location: string,
   date: string,
   time: string,
-  brokerName = 'Prime Realty Partners'
+  agencyOrBrokerName = 'our office'
 ): string {
-  return `Hello ${clientName}, 
+  const sender = agencyOrBrokerName.trim() || 'our office';
+  const greeting = clientName.trim() ? `Hello ${clientName.trim()},` : 'Hello,';
+  return `${greeting}
 
-This is a confirmation message from ${brokerName} for our scheduled site visit:
+Confirming our scheduled visit with ${sender}:
 
-🏢 Property: ${propertyName}
-📍 Location: ${location}
-📅 Date: ${date}
-⏰ Time: ${time}
+Property: ${propertyName}
+Location: ${location}
+Date: ${date}
+Time: ${time}
 
-Our representative will meet you at the site sales pavilion. Please let us know if you need location coordinates or wish to adjust the schedule.`;
-}
-
-export function getBrochureShareMessage(
-  clientName: string,
-  propertyName: string,
-  brokerName = 'Prime Realty Partners'
-): string {
-  return `Hello ${clientName}, 
-
-Greetings from ${brokerName}! As discussed, sharing the project brochure, floor plans, and pricing sheet for ${propertyName}.
-
-Feel free to review and let me know if you would like to schedule a site walkthrough this weekend!`;
+Please let us know if you need directions or wish to reschedule.`;
 }

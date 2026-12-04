@@ -17,8 +17,7 @@ export const LeadsPipelinePage: React.FC = () => {
     const newIndex = direction === 'next' ? currentIndex + 1 : currentIndex - 1;
     if (newIndex >= 0 && newIndex < PIPELINE_STAGES.length) {
       const nextStage = PIPELINE_STAGES[newIndex];
-      // Note: Changing pipeline stage does NOT touch interestLevel!
-      updateClient(client.id, { pipelineStage: nextStage });
+      void updateClient(client.id, { pipelineStage: nextStage });
     }
   };
 
@@ -89,9 +88,11 @@ export const LeadsPipelinePage: React.FC = () => {
                         <p className="font-medium text-[var(--color-ink)] truncate">
                           {client.requirement || 'Requirement not set'}
                         </p>
-                        <p className="text-[var(--color-accent)] font-medium text-[11px] tabular-nums">
-                          {formatBudgetRange(client.budgetMin, client.budgetMax)}
-                        </p>
+                        {Boolean((client.budgetMin && client.budgetMin > 0) || (client.budgetMax && client.budgetMax > 0)) && (
+                          <p className="text-[var(--color-accent)] font-medium text-[11px] tabular-nums">
+                            {formatBudgetRange(client.budgetMin, client.budgetMax)}
+                          </p>
+                        )}
                         <p className="text-[var(--color-muted)] text-[11px] flex items-center gap-1">
                           <MapPin className="w-3 h-3 shrink-0" />
                           <span className="truncate">

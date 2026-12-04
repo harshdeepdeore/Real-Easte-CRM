@@ -1,8 +1,14 @@
 import React, { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { formatDisplayDate, formatPhone, getClientDisplayName } from '../utils/formatters';
+import {
+  formatDisplayDate,
+  formatPhone,
+  getClientDisplayName,
+  getLocalDateIso,
+} from '../utils/formatters';
 import { buildWhatsAppUrl, getClientFollowUpMessage } from '../utils/whatsapp';
 import {
   Plus,
@@ -13,6 +19,7 @@ import {
 } from 'lucide-react';
 
 export const FollowUpsPage: React.FC = () => {
+  const { profile } = useAuth();
   const {
     followUps,
     clients,
@@ -26,12 +33,15 @@ export const FollowUpsPage: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   // Form state for new follow up
-  const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
-  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const [selectedClientId, setSelectedClientId] = useState('');
+  const [todayStr] = useState(() => getLocalDateIso());
   const [newDate, setNewDate] = useState(todayStr);
   const [newTime, setNewTime] = useState('02:00 PM');
   const [newPriority, setNewPriority] = useState<'High' | 'Medium' | 'Low'>('High');
   const [newNote, setNewNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const effectiveClientId = selectedClientId || clients[0]?.id || '';
 
   const overdueList = followUps.filter(
     (f) => f.status !== 'Completed' && (f.scheduledDate < todayStr || f.status === 'Overdue')
@@ -61,12 +71,14 @@ export const FollowUpsPage: React.FC = () => {
     { id: 'completed' as const, label: 'Completed', count: completedList.length },
   ];
 
-  const handleCreateFollowUp = (e: React.FormEvent) => {
+  const handleCreateFollowUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    const client = clients.find((c) => c.id === selectedClientId);
+    if (saving) return;
+    const client = clients.find((c) => c.id === effectiveClientId);
     if (!client) return;
 
-    addFollowUp({
+    setSaving(true);
+    await addFollowUp({
       clientId: client.id,
       clientName: getClientDisplayName(client),
       clientPhone: client.phone,
@@ -76,6 +88,7 @@ export const FollowUpsPage: React.FC = () => {
       note: newNote.trim() || 'Scheduled follow-up call',
       propertyRequirement: client.requirement || 'Not specified',
     });
+    setSaving(false);
 
     setIsAddModalOpen(false);
     setNewNote('');
@@ -91,9 +104,10 @@ export const FollowUpsPage: React.FC = () => {
   const handleWhatsApp = (clientId: string) => {
     const client = clients.find((c) => c.id === clientId);
     if (!client) return;
+    const sender = profile.agencyName || profile.brokerName || 'our office';
     const text = getClientFollowUpMessage(
       client.name,
-      'Prime Realty Partners',
+      sender,
       client.requirement,
       client.preferredLocations[0] || ''
     );
@@ -378,15 +392,19 @@ export const FollowUpsPage: React.FC = () => {
             </label>
             <select
               id="followup-client"
-              value={selectedClientId}
+              value={effectiveClientId}
               onChange={(e) => setSelectedClientId(e.target.value)}
               className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
             >
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {getClientDisplayName(c)}{c.requirement ? ` (${c.requirement})` : ''}
-                </option>
-              ))}
+              {clients.length === 0 ? (
+                <option value="">Add a client first</option>
+              ) : (
+                clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {getClientDisplayName(c)}{c.requirement ? ` (${c.requirement})` : ''}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -467,8 +485,8 @@ export const FollowUpsPage: React.FC = () => {
             <Button type="button" variant="secondary" onClick={() => setIsAddModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Schedule Follow-up
+            <Button type="submit" variant="primary" disabled={saving || !effectiveClientId}>
+              {saving ? 'Scheduling…' : 'Schedule Follow-up'}
             </Button>
           </div>
         </form>

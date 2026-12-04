@@ -3,71 +3,103 @@ import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { DealStatusBadge, PaymentStatusBadge } from '../components/ui/Badge';
-import { formatINR, formatDisplayDate, getClientDisplayName } from '../utils/formatters';
-import type { DealStatus, BrokeragePaymentStatus, PeriodFilter } from '../types/crm';
-import { Plus } from 'lucide-react';
+import {
+  formatINR,
+  formatDisplayDate,
+  getClientDisplayName,
+  getLocalDateIso,
+} from '../utils/formatters';
+import type { DealStatus, BrokeragePaymentStatus } from '../types/crm';
+import { Plus, ChevronDown } from 'lucide-react';
 
 export const DealsRevenuePage: React.FC = () => {
-  const {
-    deals,
-    clients,
-    addDeal,
-    revenueStats,
-    periodFilter,
-    setPeriodFilter,
-  } = useCrm();
+  const { deals, clients, addDeal } = useCrm();
 
   const [isAddDealModalOpen, setIsAddDealModalOpen] = useState(false);
   const [dealStatusFilter, setDealStatusFilter] = useState<'All' | DealStatus>('All');
-  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const [todayStr] = useState(() => getLocalDateIso());
 
-  // New Deal Form State
-  const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
-  const [propertyName, setPropertyName] = useState('Godrej Hillside');
-  const [unitDetails, setUnitDetails] = useState('Tower C, Flat 1403 (3 BHK)');
-  const [developer, setDeveloper] = useState('Godrej Properties');
-  const [unitsSold, setUnitsSold] = useState<number>(1);
-  const [propertyPriceLakhs, setPropertyPriceLakhs] = useState<number>(125);
-  const [brokeragePercent, setBrokeragePercent] = useState<number>(2.0);
-  const [brokerageReceivedLakhs, setBrokerageReceivedLakhs] = useState<number>(1.5);
-  const [dealStatus, setDealStatus] = useState<DealStatus>('Closed');
+  // Core Deal Fields
+  const [selectedClientId, setSelectedClientId] = useState('');
+  const [propertyName, setPropertyName] = useState('');
+  const [unitDetails, setUnitDetails] = useState('');
+  const [developer, setDeveloper] = useState('');
+  const [unitsSoldInput, setUnitsSoldInput] = useState('1');
+  const [dealStatus, setDealStatus] = useState<DealStatus>('In Progress');
   const [dealDate, setDealDate] = useState(todayStr);
 
-  // Derived financial computations for the form
-  const propertyTransactionValue = propertyPriceLakhs * 100000;
-  const agreedBrokerage = Math.round(propertyTransactionValue * (brokeragePercent / 100));
-  const brokerageReceived = Math.round(brokerageReceivedLakhs * 100000);
-  const remainingBalance = Math.max(0, agreedBrokerage - brokerageReceived);
+  // Optional Financial Fields (leave blank -> null)
+  const [showFinancials, setShowFinancials] = useState(false);
+  const [propertyPriceLakhs, setPropertyPriceLakhs] = useState('');
+  const [brokeragePercent, setBrokeragePercent] = useState('');
+  const [brokerageReceivedLakhs, setBrokerageReceivedLakhs] = useState('');
+  const [paymentStatusInput, setPaymentStatusInput] = useState<'' | BrokeragePaymentStatus>('');
+  const [saving, setSaving] = useState(false);
 
-  const paymentStatus: BrokeragePaymentStatus =
-    brokerageReceived >= agreedBrokerage
-      ? 'Received'
-      : brokerageReceived > 0
-      ? 'Partially Received'
-      : 'Pending';
+  const effectiveClientId = selectedClientId || clients[0]?.id || '';
 
-  const handleCreateDeal = (e: React.FormEvent) => {
+  const resetDealForm = () => {
+    setPropertyName('');
+    setUnitDetails('');
+    setDeveloper('');
+    setUnitsSoldInput('1');
+    setDealStatus('In Progress');
+    setDealDate(todayStr);
+    setShowFinancials(false);
+    setPropertyPriceLakhs('');
+    setBrokeragePercent('');
+    setBrokerageReceivedLakhs('');
+    setPaymentStatusInput('');
+  };
+
+  const handleCreateDeal = async (e: React.FormEvent) => {
     e.preventDefault();
-    const client = clients.find((c) => c.id === selectedClientId);
+    if (saving) return;
+    const client = clients.find((c) => c.id === effectiveClientId);
     if (!client) return;
 
-    addDeal({
+    const priceLakhs = propertyPriceLakhs.trim() ? Number(propertyPriceLakhs) : null;
+    const ratePct = brokeragePercent.trim() ? Number(brokeragePercent) : null;
+    const receivedLakhs = brokerageReceivedLakhs.trim() ? Number(brokerageReceivedLakhs) : null;
+
+    const propertyTransactionValue =
+      priceLakhs !== null && !Number.isNaN(priceLakhs) ? Math.round(priceLakhs * 100000) : null;
+    const brokeragePercentage = ratePct !== null && !Number.isNaN(ratePct) ? ratePct : null;
+    const agreedBrokerage =
+      propertyTransactionValue !== null && brokeragePercentage !== null
+        ? Math.round(propertyTransactionValue * (brokeragePercentage / 100))
+        : null;
+    const brokerageReceived =
+      receivedLakhs !== null && !Number.isNaN(receivedLakhs)
+        ? Math.round(receivedLakhs * 100000)
+        : null;
+    const remainingBalance =
+      agreedBrokerage !== null && brokerageReceived !== null
+        ? Math.max(0, agreedBrokerage - brokerageReceived)
+        : null;
+
+    const unitsSold = unitsSoldInput.trim() ? Number(unitsSoldInput) : null;
+
+    setSaving(true);
+    await addDeal({
       clientId: client.id,
       clientName: getClientDisplayName(client),
-      propertyName,
-      unitDetails,
-      unitsSold,
+      propertyName: propertyName.trim(),
+      unitDetails: unitDetails.trim(),
+      unitsSold: unitsSold !== null && !Number.isNaN(unitsSold) ? unitsSold : null,
       propertyTransactionValue,
-      brokeragePercentage: brokeragePercent,
+      brokeragePercentage,
       agreedBrokerage,
       brokerageReceived,
       remainingBalance,
       dealStatus,
-      paymentStatus,
+      paymentStatus: paymentStatusInput || null,
       dealDate,
-      developerOrSeller: developer,
+      developerOrSeller: developer.trim(),
     });
+    setSaving(false);
 
+    resetDealForm();
     setIsAddDealModalOpen(false);
   };
 
@@ -78,47 +110,28 @@ export const DealsRevenuePage: React.FC = () => {
     return true;
   });
 
+  const closedCount = deals.filter((d) => d.dealStatus === 'Closed').length;
+  const inProgressCount = deals.filter((d) => d.dealStatus === 'In Progress').length;
+
   return (
     <div className="space-y-5">
-      {/* Period, Status Filter & Primary Action */}
-      <div className="bg-[var(--color-surface)] p-4 rounded-lg border border-[var(--color-rule)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center bg-[var(--color-surface-subtle)] p-0.5 rounded-md border border-[var(--color-rule)]">
-            {(['week', 'month', 'year', 'custom'] as PeriodFilter[]).map((period) => (
-              <button
-                key={period}
-                type="button"
-                onClick={() => setPeriodFilter(period)}
-                className={`text-xs px-2.5 py-1 rounded transition-colors whitespace-nowrap ${
-                  periodFilter === period
-                    ? 'bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold shadow-[var(--shadow-whisper)]'
-                    : 'text-[var(--color-muted)] hover:text-[var(--color-ink)] font-medium'
-                }`}
-              >
-                {period === 'week' && 'Week'}
-                {period === 'month' && 'Month'}
-                {period === 'year' && 'Year'}
-                {period === 'custom' && 'Custom'}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['All', 'Closed', 'In Progress', 'Cancelled'] as const).map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setDealStatusFilter(status)}
-                className={`text-xs px-2.5 py-1 rounded-md transition-colors whitespace-nowrap border ${
-                  dealStatusFilter === status
-                    ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent-border)] font-semibold'
-                    : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-2)] border-transparent hover:bg-[var(--color-surface-muted)] font-medium'
-                }`}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
+      {/* Status Filter & Primary Action */}
+      <div className="bg-[var(--color-surface)] p-4 rounded-lg border border-[var(--color-rule)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(['All', 'Closed', 'In Progress', 'Cancelled'] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setDealStatusFilter(status)}
+              className={`text-xs px-2.5 py-1 rounded-md transition-colors whitespace-nowrap border ${
+                dealStatusFilter === status
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent-border)] font-semibold'
+                  : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-2)] border-transparent hover:bg-[var(--color-surface-muted)] font-medium'
+              }`}
+            >
+              {status}
+            </button>
+          ))}
         </div>
 
         <Button
@@ -127,135 +140,134 @@ export const DealsRevenuePage: React.FC = () => {
           leftIcon={<Plus className="w-4 h-4" />}
           onClick={() => setIsAddDealModalOpen(true)}
         >
-          Record New Deal
+          Log Deal
         </Button>
       </div>
 
-      {/* Single Hairline-Divided Summary Strip */}
-      <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--color-rule)]">
+      {/* Compact Client Deal Strip (Non-Financial Focus) */}
+      <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] grid grid-cols-3 divide-x divide-[var(--color-rule)]">
         <div className="p-4 space-y-1">
-          <p className="text-xs text-[var(--color-muted)] flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)] shrink-0" />
-            <span>Brokerage received</span>
-          </p>
-          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
-            {formatINR(revenueStats.brokerageEarned, true)}
-          </p>
+          <p className="text-xs text-[var(--color-muted)]">Total deals</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums">{deals.length}</p>
         </div>
-
         <div className="p-4 space-y-1">
-          <p className="text-xs text-[var(--color-muted)] flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-warn)] shrink-0" />
-            <span>Pending balance</span>
-          </p>
-          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
-            {formatINR(revenueStats.pendingBrokerage, true)}
-          </p>
+          <p className="text-xs text-[var(--color-muted)]">In progress</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums">{inProgressCount}</p>
         </div>
-
         <div className="p-4 space-y-1">
-          <p className="text-xs text-[var(--color-muted)]">Closed deals</p>
-          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
-            {revenueStats.dealsClosed}{' '}
-            <span className="text-xs font-normal text-[var(--color-muted)]">
-              ({revenueStats.unitsSold} units)
-            </span>
-          </p>
-        </div>
-
-        <div className="p-4 space-y-1">
-          <p className="text-xs text-[var(--color-muted)]">Property sales value (GMV)</p>
-          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
-            {formatINR(revenueStats.totalTransactionValue, true)}
-          </p>
+          <p className="text-xs text-[var(--color-muted)]">Closed</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums">{closedCount}</p>
         </div>
       </div>
 
-      {/* Deals Ledger Table */}
+      {/* Deals List */}
       <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[var(--color-rule)] flex items-center justify-between">
           <h2 className="text-sm font-semibold text-[var(--color-ink)]">
-            Transaction Ledger ({filteredDeals.length})
+            Client Deals ({filteredDeals.length})
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-[var(--color-surface-subtle)] border-b border-[var(--color-rule)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-                <th className="py-2.5 pl-5 pr-3">Deal & Date</th>
-                <th className="py-2.5 px-3">Client & Property</th>
-                <th className="py-2.5 px-3">Units</th>
-                <th className="py-2.5 px-3">Sales Value</th>
-                <th className="py-2.5 px-3">Rate</th>
-                <th className="py-2.5 px-3">Agreed</th>
-                <th className="py-2.5 px-3">Received</th>
-                <th className="py-2.5 px-3">Balance</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 pl-3 pr-5">Payment</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--color-rule)]">
+        {filteredDeals.length === 0 ? (
+          <div className="px-6 py-12 text-center space-y-2">
+            <p className="text-sm font-semibold text-[var(--color-ink)]">No deals recorded</p>
+            <p className="text-xs text-[var(--color-muted)]">
+              Log client property bookings or closed deals here. Financial fields are optional.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-[var(--color-surface-subtle)] border-b border-[var(--color-rule)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                    <th className="py-2.5 pl-5 pr-3">Deal & Date</th>
+                    <th className="py-2.5 px-3">Client & Property</th>
+                    <th className="py-2.5 px-3">Units</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Deal Value (Opt.)</th>
+                    <th className="py-2.5 pl-3 pr-5">Payment (Opt.)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-rule)]">
+                  {filteredDeals.map((deal) => (
+                    <tr
+                      key={deal.id}
+                      className="hover:bg-[var(--color-surface-subtle)]/70 transition-colors"
+                    >
+                      <td className="py-3 pl-5 pr-3 tabular-nums whitespace-nowrap">
+                        <span className="font-semibold text-[var(--color-ink)]">{deal.dealNumber}</span>
+                        <p className="text-[11px] text-[var(--color-muted)]">
+                          {formatDisplayDate(deal.dealDate)}
+                        </p>
+                      </td>
+
+                      <td className="py-3 px-3">
+                        <p className="font-semibold text-[var(--color-ink)]">{deal.clientName}</p>
+                        <p className="text-[11px] text-[var(--color-muted)]">
+                          {deal.propertyName}
+                          {deal.unitDetails ? ` · ${deal.unitDetails}` : ''}
+                        </p>
+                      </td>
+
+                      <td className="py-3 px-3 font-medium text-[var(--color-ink)] tabular-nums">
+                        {deal.unitsSold ?? '—'}
+                      </td>
+
+                      <td className="py-3 px-3">
+                        <DealStatusBadge status={deal.dealStatus} size="sm" />
+                      </td>
+
+                      <td className="py-3 px-3 text-[var(--color-ink-2)] tabular-nums whitespace-nowrap">
+                        {formatINR(deal.propertyTransactionValue, true)}
+                      </td>
+
+                      <td className="py-3 pl-3 pr-5">
+                        {deal.paymentStatus ? (
+                          <PaymentStatusBadge status={deal.paymentStatus} size="sm" />
+                        ) : (
+                          <span className="text-[var(--color-muted)]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Rows */}
+            <div className="lg:hidden divide-y divide-[var(--color-rule)]">
               {filteredDeals.map((deal) => (
-                <tr key={deal.id} className="hover:bg-[var(--color-surface-subtle)]/70 transition-colors">
-                  <td className="py-3 pl-5 pr-3 tabular-nums whitespace-nowrap">
-                    <span className="font-semibold text-[var(--color-ink)]">{deal.dealNumber}</span>
-                    <p className="text-[11px] text-[var(--color-muted)]">
-                      {formatDisplayDate(deal.dealDate)}
-                    </p>
-                  </td>
-
-                  <td className="py-3 px-3">
-                    <p className="font-semibold text-[var(--color-ink)]">{deal.clientName}</p>
-                    <p className="text-[11px] text-[var(--color-muted)]">
-                      {deal.propertyName} · {deal.unitDetails}
-                    </p>
-                  </td>
-
-                  <td className="py-3 px-3 font-medium text-[var(--color-ink)] tabular-nums">
-                    {deal.unitsSold || 1}
-                  </td>
-
-                  <td className="py-3 px-3 font-medium text-[var(--color-ink)] tabular-nums whitespace-nowrap">
-                    {formatINR(deal.propertyTransactionValue, true)}
-                  </td>
-
-                  <td className="py-3 px-3 text-[var(--color-muted)] tabular-nums">
-                    {deal.brokeragePercentage}%
-                  </td>
-
-                  <td className="py-3 px-3 font-semibold text-[var(--color-ink)] tabular-nums whitespace-nowrap">
-                    {formatINR(deal.agreedBrokerage)}
-                  </td>
-
-                  <td className="py-3 px-3 font-medium text-[var(--color-success)] tabular-nums whitespace-nowrap">
-                    {formatINR(deal.brokerageReceived)}
-                  </td>
-
-                  <td className="py-3 px-3 font-medium text-[var(--color-warn)] tabular-nums whitespace-nowrap">
-                    {formatINR(deal.remainingBalance)}
-                  </td>
-
-                  <td className="py-3 px-3">
+                <div key={deal.id} className="px-4 py-3.5 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--color-ink)]">
+                        {deal.clientName}
+                      </p>
+                      <p className="text-[11px] text-[var(--color-muted)] tabular-nums">
+                        {deal.dealNumber} · {formatDisplayDate(deal.dealDate)}
+                      </p>
+                    </div>
                     <DealStatusBadge status={deal.dealStatus} size="sm" />
-                  </td>
-
-                  <td className="py-3 pl-3 pr-5">
-                    <PaymentStatusBadge status={deal.paymentStatus} size="sm" />
-                  </td>
-                </tr>
+                  </div>
+                  <p className="font-medium text-[var(--color-ink-2)]">
+                    {deal.propertyName}
+                    {deal.unitDetails ? ` · ${deal.unitDetails}` : ''}
+                  </p>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Record New Deal Modal */}
       <Modal
         isOpen={isAddDealModalOpen}
         onClose={() => setIsAddDealModalOpen(false)}
-        title="Record New Deal"
-        subtitle="Log deal value and brokerage receivable"
+        title="Log Deal"
+        subtitle="Track a client booking or closed transaction (financial info is optional)"
         maxWidth="lg"
       >
         <form onSubmit={handleCreateDeal} className="space-y-4">
@@ -269,38 +281,23 @@ export const DealsRevenuePage: React.FC = () => {
               </label>
               <select
                 id="deal-client"
-                value={selectedClientId}
+                value={effectiveClientId}
                 onChange={(e) => setSelectedClientId(e.target.value)}
                 className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               >
-                {clients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {getClientDisplayName(c)}{c.requirement ? ` (${c.requirement})` : ''}
-                  </option>
-                ))}
+                {clients.length === 0 ? (
+                  <option value="">Add a client first</option>
+                ) : (
+                  clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {getClientDisplayName(c)}
+                      {c.requirement ? ` (${c.requirement})` : ''}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
-            <div>
-              <label
-                htmlFor="deal-developer"
-                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
-              >
-                Developer / Builder
-              </label>
-              <input
-                id="deal-developer"
-                type="text"
-                required
-                value={developer}
-                onChange={(e) => setDeveloper(e.target.value)}
-                placeholder="e.g. Godrej Properties"
-                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label
                 htmlFor="deal-property"
@@ -318,116 +315,45 @@ export const DealsRevenuePage: React.FC = () => {
                 className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label
                 htmlFor="deal-unit"
                 className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
               >
-                Unit Details
+                Unit Details <span className="text-[var(--color-muted)] font-normal">(Optional)</span>
               </label>
               <input
                 id="deal-unit"
                 type="text"
-                required
                 value={unitDetails}
                 onChange={(e) => setUnitDetails(e.target.value)}
                 placeholder="e.g. Tower B, Flat 1204 (3 BHK)"
                 className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] rounded-lg">
-            <div>
-              <label
-                htmlFor="deal-units"
-                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
-              >
-                Units Sold
-              </label>
-              <input
-                id="deal-units"
-                type="number"
-                min="1"
-                value={unitsSold}
-                onChange={(e) => setUnitsSold(Number(e.target.value))}
-                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
-              />
-            </div>
 
             <div>
               <label
-                htmlFor="deal-price"
+                htmlFor="deal-developer"
                 className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
               >
-                Price (₹ Lakhs)
+                Developer / Seller <span className="text-[var(--color-muted)] font-normal">(Optional)</span>
               </label>
               <input
-                id="deal-price"
-                type="number"
-                step="5"
-                min="10"
-                value={propertyPriceLakhs}
-                onChange={(e) => setPropertyPriceLakhs(Number(e.target.value))}
-                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="deal-rate"
-                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
-              >
-                Brokerage %
-              </label>
-              <input
-                id="deal-rate"
-                type="number"
-                step="0.25"
-                min="0.5"
-                max="10"
-                value={brokeragePercent}
-                onChange={(e) => setBrokeragePercent(Number(e.target.value))}
-                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="deal-received"
-                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
-              >
-                Received (₹ L)
-              </label>
-              <input
-                id="deal-received"
-                type="number"
-                step="0.25"
-                min="0"
-                value={brokerageReceivedLakhs}
-                onChange={(e) => setBrokerageReceivedLakhs(Number(e.target.value))}
-                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
+                id="deal-developer"
+                type="text"
+                value={developer}
+                onChange={(e) => setDeveloper(e.target.value)}
+                placeholder="e.g. Godrej Properties"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 p-3 bg-[var(--color-accent-soft)] border border-[var(--color-accent-border)] rounded-md text-xs tabular-nums">
-            <div>
-              <span className="text-[var(--color-muted)]">Agreed:</span>
-              <p className="font-semibold text-[var(--color-ink)]">{formatINR(agreedBrokerage)}</p>
-            </div>
-            <div>
-              <span className="text-[var(--color-muted)]">Received:</span>
-              <p className="font-semibold text-[var(--color-success)]">{formatINR(brokerageReceived)}</p>
-            </div>
-            <div>
-              <span className="text-[var(--color-muted)]">Balance:</span>
-              <p className="font-semibold text-[var(--color-warn)]">{formatINR(remainingBalance)}</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
               <label
                 htmlFor="deal-status"
@@ -441,8 +367,8 @@ export const DealsRevenuePage: React.FC = () => {
                 onChange={(e) => setDealStatus(e.target.value as DealStatus)}
                 className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               >
-                <option value="Closed">Closed</option>
                 <option value="In Progress">In Progress</option>
+                <option value="Closed">Closed</option>
                 <option value="Cancelled">Cancelled</option>
               </select>
             </div>
@@ -463,14 +389,137 @@ export const DealsRevenuePage: React.FC = () => {
                 className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)] tabular-nums"
               />
             </div>
+
+            <div>
+              <label
+                htmlFor="deal-units"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
+                Units <span className="text-[var(--color-muted)] font-normal">(Optional)</span>
+              </label>
+              <input
+                id="deal-units"
+                type="number"
+                min="1"
+                value={unitsSoldInput}
+                onChange={(e) => setUnitsSoldInput(e.target.value)}
+                placeholder="1"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)] tabular-nums"
+              />
+            </div>
+          </div>
+
+          {/* Optional Financial Information */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowFinancials((prev) => !prev)}
+              aria-expanded={showFinancials}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+            >
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                  showFinancials ? 'rotate-180' : ''
+                }`}
+              />
+              <span>Financial & payment details (optional)</span>
+            </button>
+
+            {showFinancials && (
+              <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] rounded-lg">
+                <div>
+                  <label
+                    htmlFor="deal-price"
+                    className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+                  >
+                    Value (₹ Lakhs)
+                  </label>
+                  <input
+                    id="deal-price"
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={propertyPriceLakhs}
+                    onChange={(e) => setPropertyPriceLakhs(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="deal-rate"
+                    className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+                  >
+                    Brokerage %
+                  </label>
+                  <input
+                    id="deal-rate"
+                    type="number"
+                    step="0.25"
+                    min="0"
+                    max="100"
+                    value={brokeragePercent}
+                    onChange={(e) => setBrokeragePercent(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="deal-received"
+                    className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+                  >
+                    Received (₹ L)
+                  </label>
+                  <input
+                    id="deal-received"
+                    type="number"
+                    step="0.25"
+                    min="0"
+                    value={brokerageReceivedLakhs}
+                    onChange={(e) => setBrokerageReceivedLakhs(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="deal-payment-status"
+                    className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+                  >
+                    Payment Status
+                  </label>
+                  <select
+                    id="deal-payment-status"
+                    value={paymentStatusInput}
+                    onChange={(e) =>
+                      setPaymentStatusInput(e.target.value as '' | BrokeragePaymentStatus)
+                    }
+                    className="w-full h-9 text-xs rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2 text-[var(--color-ink)]"
+                  >
+                    <option value="">Not specified</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Partially Received">Partially Received</option>
+                    <option value="Received">Received</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--color-rule)]">
             <Button type="button" variant="secondary" onClick={() => setIsAddDealModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Save Deal Record
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={saving || !effectiveClientId}
+            >
+              {saving ? 'Saving…' : 'Save Deal'}
             </Button>
           </div>
         </form>

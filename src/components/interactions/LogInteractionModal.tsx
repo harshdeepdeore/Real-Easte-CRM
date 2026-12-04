@@ -3,7 +3,12 @@ import { useCrm } from '../../context/CrmContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { VoiceNoteInput } from '../ui/VoiceNoteInput';
-import { formatPhone, getClientDisplayName } from '../../utils/formatters';
+import {
+  formatPhone,
+  getClientDisplayName,
+  getLocalDateIso,
+  getOffsetLocalDateIso,
+} from '../../utils/formatters';
 import type {
   Client,
   InteractionOutcome,
@@ -22,14 +27,6 @@ const OUTCOMES: InteractionOutcome[] = [
   'Not Interested',
 ];
 
-function getTomorrowIso(): string {
-  return new Date(Date.now() + 86400000).toISOString().split('T')[0];
-}
-
-function getTodayIso(): string {
-  return new Date().toISOString().split('T')[0];
-}
-
 const LogInteractionForm: React.FC<{
   client: Client;
   initialType: InteractionType;
@@ -43,39 +40,43 @@ const LogInteractionForm: React.FC<{
   );
   const [notes, setNotes] = useState('');
   const [scheduleMode, setScheduleMode] = useState<'none' | 'today' | 'tomorrow' | 'custom'>('none');
-  const [followUpDate, setFollowUpDate] = useState(getTomorrowIso);
+  const [followUpDate, setFollowUpDate] = useState(() => getOffsetLocalDateIso(1));
   const [followUpTime, setFollowUpTime] = useState('11:00 AM');
   const [pipelineStage, setPipelineStage] = useState<PipelineStage>(client.pipelineStage);
+  const [saving, setSaving] = useState(false);
 
   const displayName = getClientDisplayName(client);
 
   const handleScheduleSelect = (mode: 'none' | 'today' | 'tomorrow' | 'custom') => {
     setScheduleMode(mode);
     if (mode === 'today') {
-      setFollowUpDate(getTodayIso());
+      setFollowUpDate(getLocalDateIso());
     } else if (mode === 'tomorrow') {
-      setFollowUpDate(getTomorrowIso());
+      setFollowUpDate(getOffsetLocalDateIso(1));
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
 
     const shouldSchedule = scheduleMode !== 'none' && Boolean(followUpDate);
 
-    logManualInteraction({
+    setSaving(true);
+    await logManualInteraction({
       clientId: client.id,
       clientName: displayName,
       type: channel,
       outcome,
       notes: notes.trim(),
-      followUpDate: shouldSchedule ? followUpDate : undefined,
-      followUpTime: shouldSchedule ? followUpTime : undefined,
+      followUpDate: shouldSchedule ? followUpDate : null,
+      followUpTime: shouldSchedule ? followUpTime : null,
     });
 
     if (pipelineStage !== client.pipelineStage) {
-      updateClient(client.id, { pipelineStage });
+      await updateClient(client.id, { pipelineStage });
     }
+    setSaving(false);
 
     onClose();
   };
@@ -254,8 +255,8 @@ const LogInteractionForm: React.FC<{
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary">
-          Save Activity
+        <Button type="submit" variant="primary" disabled={saving}>
+          {saving ? 'Saving…' : 'Save Activity'}
         </Button>
       </div>
     </form>

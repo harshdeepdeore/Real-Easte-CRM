@@ -1,10 +1,51 @@
 /**
- * Indian Rupee (INR) and date formatting utilities tailored for Indian Real Estate
+ * Date, phone, client display, and optional INR formatting helpers
  */
 
-export function formatINR(amount: number, compact = false): string {
-  if (isNaN(amount) || amount === null || amount === undefined) {
-    return '₹0';
+export function getLocalDateIso(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getOffsetLocalDateIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return getLocalDateIso(d);
+}
+
+export function combineLocalDateAndTimeToIso(dateStr: string, timeStr: string): string {
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return new Date().toISOString();
+
+  let hours = 11;
+  let minutes = 0;
+  if (match) {
+    hours = Number(match[1]);
+    minutes = Number(match[2]);
+    const meridiem = match[3]?.toUpperCase();
+    if (meridiem === 'PM' && hours < 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0;
+  }
+
+  return new Date(y, m - 1, d, hours, minutes, 0, 0).toISOString();
+}
+
+export function formatTimeFromIso(isoStr: string): string {
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '11:00 AM';
+  return d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+export function formatINR(amount?: number | null, compact = false): string {
+  if (amount === null || amount === undefined || Number.isNaN(amount)) {
+    return '—';
   }
 
   if (compact) {
@@ -22,7 +63,6 @@ export function formatINR(amount: number, compact = false): string {
     }
   }
 
-  // Standard Indian comma system: 1,23,45,678
   const isNegative = amount < 0;
   const absVal = Math.abs(Math.round(amount));
   const s = absVal.toString();
@@ -38,10 +78,12 @@ export function formatINR(amount: number, compact = false): string {
   return `${isNegative ? '-' : ''}₹${formatted}`;
 }
 
-export function formatBudgetRange(min: number, max: number): string {
-  if (!min && !max) return 'Budget not specified';
-  if (!min) return `Up to ${formatINR(max, true)}`;
-  if (!max) return `From ${formatINR(min, true)}`;
+export function formatBudgetRange(min?: number | null, max?: number | null): string {
+  const hasMin = min !== null && min !== undefined && min > 0;
+  const hasMax = max !== null && max !== undefined && max > 0;
+  if (!hasMin && !hasMax) return 'Not specified';
+  if (!hasMin) return `Up to ${formatINR(max, true)}`;
+  if (!hasMax) return `From ${formatINR(min, true)}`;
   return `${formatINR(min, true)} – ${formatINR(max, true)}`;
 }
 
@@ -86,7 +128,10 @@ export function sanitizePhoneForWhatsApp(phone: string): string {
 export function formatDisplayDate(dateStr: string): string {
   if (!dateStr) return '';
   try {
-    const d = new Date(dateStr);
+    const dateOnlyMatch = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d = dateOnlyMatch
+      ? new Date(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]))
+      : new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
 
     const today = new Date();

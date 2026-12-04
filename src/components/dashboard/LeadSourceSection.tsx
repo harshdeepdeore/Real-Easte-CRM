@@ -1,6 +1,5 @@
 import React from 'react';
 import { useCrm } from '../../context/CrmContext';
-import { formatINR } from '../../utils/formatters';
 import { ArrowRight } from 'lucide-react';
 
 export const LeadSourceSection: React.FC = () => {
@@ -22,7 +21,6 @@ export const LeadSourceSection: React.FC = () => {
   return (
     <div className="h-full bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] p-4 sm:p-5 space-y-4 flex flex-col justify-between">
       <div className="space-y-4">
-        {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-display text-sm font-semibold text-[var(--color-ink)] tracking-tight">
             Lead Sources
@@ -33,12 +31,11 @@ export const LeadSourceSection: React.FC = () => {
             onClick={() => setActivePage('lead-sources')}
             className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] whitespace-nowrap shrink-0"
           >
-            <span>Channel ROI</span>
+            <span>All channels</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Stacked Distribution Track */}
         {activeSources.length > 0 && (
           <div
             className="h-2 w-full bg-[var(--color-surface-muted)] rounded-full overflow-hidden flex"
@@ -55,7 +52,6 @@ export const LeadSourceSection: React.FC = () => {
           </div>
         )}
 
-        {/* Compact Source Rows */}
         {activeSources.length === 0 ? (
           <p className="py-6 text-center text-xs text-[var(--color-muted)]">
             No lead source records available.
@@ -79,11 +75,6 @@ export const LeadSourceSection: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0 tabular-nums">
-                  {item.totalBrokerage > 0 && (
-                    <span className="text-[11px] font-medium text-[var(--color-success)]">
-                      {formatINR(item.totalBrokerage, true)}
-                    </span>
-                  )}
                   <span className="text-[var(--color-muted)] w-9 text-right">
                     {item.percentage}%
                   </span>

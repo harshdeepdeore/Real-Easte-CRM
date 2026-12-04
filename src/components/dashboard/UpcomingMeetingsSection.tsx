@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useCrm } from '../../context/CrmContext';
 import { formatDisplayDate } from '../../utils/formatters';
 import { buildWhatsAppUrl, getMeetingConfirmationMessage } from '../../utils/whatsapp';
@@ -6,6 +7,7 @@ import { CalendarDays, MapPin, Check, MessageSquare, ArrowRight } from 'lucide-r
 import type { Meeting } from '../../types/crm';
 
 export const UpcomingMeetingsSection: React.FC = () => {
+  const { profile } = useAuth();
   const {
     upcomingMeetings,
     updateMeetingStatus,
@@ -19,6 +21,8 @@ export const UpcomingMeetingsSection: React.FC = () => {
     .filter((m) => m.status !== 'Completed' && m.status !== 'Cancelled')
     .slice(0, 3);
 
+  const senderName = profile.agencyName || profile.brokerName || 'our office';
+
   const handleSendConfirmation = (meeting: Meeting) => {
     const message = getMeetingConfirmationMessage(
       meeting.clientName,
@@ -26,7 +30,7 @@ export const UpcomingMeetingsSection: React.FC = () => {
       meeting.location,
       meeting.date,
       meeting.time,
-      'Prime Realty Partners'
+      senderName
     );
     const url = buildWhatsAppUrl(meeting.clientPhone, message);
     window.open(url, '_blank');
@@ -80,7 +84,7 @@ export const UpcomingMeetingsSection: React.FC = () => {
             }}
             className="text-xs font-medium text-[var(--color-accent)] hover:underline"
           >
-            Open appointments
+            Schedule site visit
           </button>
         </div>
       ) : (
@@ -130,7 +134,7 @@ export const UpcomingMeetingsSection: React.FC = () => {
                     {!isConfirmed ? (
                       <button
                         type="button"
-                        onClick={() => updateMeetingStatus(meeting.id, 'Confirmed')}
+                        onClick={() => void updateMeetingStatus(meeting.id, 'Confirmed')}
                         className="h-8 px-2.5 rounded-lg border border-[var(--color-accent-border)] bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent)] text-xs font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-ink)] inline-flex items-center gap-1 whitespace-nowrap transition-colors touch-hit"
                       >
                         <Check className="w-3.5 h-3.5 shrink-0" />
@@ -139,7 +143,7 @@ export const UpcomingMeetingsSection: React.FC = () => {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => updateMeetingStatus(meeting.id, 'Completed')}
+                        onClick={() => void updateMeetingStatus(meeting.id, 'Completed')}
                         title="Mark visit completed"
                         className="h-8 px-2.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-subtle)] text-xs font-medium text-[var(--color-ink-2)] inline-flex items-center gap-1 whitespace-nowrap transition-colors touch-hit"
                       >

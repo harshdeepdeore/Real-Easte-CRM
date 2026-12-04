@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
 import { InterestBadge } from '../components/ui/Badge';
@@ -6,6 +7,7 @@ import {
   formatPhone,
   formatDisplayDate,
   getClientDisplayName,
+  getLocalDateIso,
   hasClientName,
 } from '../utils/formatters';
 import { buildWhatsAppUrl, getClientFollowUpMessage } from '../utils/whatsapp';
@@ -21,6 +23,7 @@ import {
 import type { InterestLevel, Client } from '../types/crm';
 
 export const ClientsPage: React.FC = () => {
+  const { profile } = useAuth();
   const {
     filteredClients,
     clientInterestFilter,
@@ -33,7 +36,7 @@ export const ClientsPage: React.FC = () => {
     setInteractionModal,
   } = useCrm();
 
-  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const [todayStr] = useState(() => getLocalDateIso());
 
   const interestFilters: ('All' | InterestLevel)[] = [
     'All',
@@ -49,9 +52,10 @@ export const ClientsPage: React.FC = () => {
   };
 
   const handleWhatsApp = (client: Client) => {
+    const sender = profile.agencyName || profile.brokerName || 'our office';
     const text = getClientFollowUpMessage(
       client.name,
-      'Prime Realty Partners',
+      sender,
       client.requirement,
       client.preferredLocations[0] || ''
     );

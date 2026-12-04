@@ -1,31 +1,45 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
-import type {
-  Client,
-  FollowUp,
-  Meeting,
-  Deal,
-  Activity,
-  InteractionLog,
-  PeriodFilter,
-  RevenueStats,
-  LeadSourceStat,
-  InterestLevel,
-  PipelineStage,
-  LeadSource,
-  InteractionType,
-} from '../types/crm';
+import { supabase } from '../lib/supabase';
+import { useAuth } from './AuthContext';
+import type { Database } from '../types/database';
 import {
-  INITIAL_CLIENTS,
-  INITIAL_FOLLOW_UPS,
-  INITIAL_MEETINGS,
-  INITIAL_DEALS,
-  INITIAL_ACTIVITIES,
-  LEAD_SOURCES,
-} from '../data/mockData';
-import { getClientDisplayName, normalizePhoneDigits } from '../utils/formatters';
+  mapActivityRow,
+  mapClientRow,
+  mapDealRow,
+  mapFollowUpRow,
+  mapInteractionRow,
+  mapMeetingRow,
+} from '../lib/mappers';
+import type {
+  Activity,
+  Client,
+  Deal,
+  FollowUp,
+  InteractionLog,
+  InteractionType,
+  InterestLevel,
+  LeadSourceStat,
+  Meeting,
+  PipelineStage,
+} from '../types/crm';
+import { LEAD_SOURCES } from '../data/mockData';
+import {
+  combineLocalDateAndTimeToIso,
+  formatINR,
+  getClientDisplayName,
+  getLocalDateIso,
+  normalizePhoneDigits,
+} from '../utils/formatters';
 
-type ActivePage =
+export type ActivePage =
   | 'dashboard'
   | 'clients'
   | 'follow-ups'
@@ -43,6 +57,16 @@ interface InteractionModalState {
   type: InteractionType;
 }
 
+export interface AddMeetingInput {
+  clientId: string;
+  propertyName: string;
+  location: string;
+  date: string;
+  time: string;
+  type: Meeting['type'];
+  notes?: string;
+}
+
 interface CrmContextType {
   // Data
   clients: Client[];
@@ -51,6 +75,7 @@ interface CrmContextType {
   deals: Deal[];
   activities: Activity[];
   interactions: InteractionLog[];
+  isLoadingData: boolean;
 
   // Navigation & UI state
   activePage: ActivePage;
@@ -73,10 +98,6 @@ interface CrmContextType {
   setClientInterestFilter: (filter: 'All' | InterestLevel) => void;
   clientPipelineFilter: 'All' | PipelineStage;
   setClientPipelineFilter: (stage: 'All' | PipelineStage) => void;
-  periodFilter: PeriodFilter;
-  setPeriodFilter: (period: PeriodFilter) => void;
-  customDateRange: { start: string; end: string };
-  setCustomDateRange: (range: { start: string; end: string }) => void;
 
   // Modals & Drawers
   isAddClientModalOpen: boolean;
@@ -87,16 +108,16 @@ interface CrmContextType {
   setInteractionModal: (state: InteractionModalState | null) => void;
 
   // CRUD Actions
-  addClient: (data: Omit<Client, 'id' | 'createdAt'>) => Client;
-  updateClient: (id: string, updates: Partial<Client>) => void;
-  deleteClient: (id: string) => void;
-  markFollowUpCompleted: (id: string) => void;
-  addFollowUp: (data: Omit<FollowUp, 'id' | 'status'>) => void;
-  updateMeetingStatus: (id: string, status: Meeting['status']) => void;
-  addDeal: (data: Omit<Deal, 'id' | 'dealNumber'>) => void;
-  logManualInteraction: (data: Omit<InteractionLog, 'id' | 'timestamp'>) => void;
-  simulateMockLeadInflux: () => void;
-  resetToMockData: () => void;
+  refreshData: () => Promise<void>;
+  addClient: (data: Omit<Client, 'id' | 'createdAt'>) => Promise<Client | null>;
+  updateClient: (id: string, updates: Partial<Client>) => Promise<void>;
+  deleteClient: (id: string) => Promise<void>;
+  markFollowUpCompleted: (id: string) => Promise<void>;
+  addFollowUp: (data: Omit<FollowUp, 'id' | 'status'>) => Promise<void>;
+  addMeeting: (data: AddMeetingInput) => Promise<void>;
+  updateMeetingStatus: (id: string, status: Meeting['status']) => Promise<void>;
+  addDeal: (data: Omit<Deal, 'id' | 'dealNumber'>) => Promise<void>;
+  logManualInteraction: (data: Omit<InteractionLog, 'id' | 'timestamp'>) => Promise<void>;
 
   // Derived / Computed values
   summaryCounts: {
@@ -111,7 +132,6 @@ interface CrmContextType {
   overdueFollowUps: FollowUp[];
   todayMeetings: Meeting[];
   upcomingMeetings: Meeting[];
-  revenueStats: RevenueStats;
   leadSourceStats: LeadSourceStat[];
   recentActivities: Activity[];
   filteredClients: Client[];
@@ -119,54 +139,16 @@ interface CrmContextType {
 
 const CrmContext = createContext<CrmContextType | undefined>(undefined);
 
-const STORAGE_KEYS = {
-  CLIENTS: 'crm_clients_v2',
-  FOLLOW_UPS: 'crm_follow_ups_v2',
-  MEETINGS: 'crm_meetings_v2',
-  DEALS: 'crm_deals_v2',
-  ACTIVITIES: 'crm_activities_v2',
-  INTERACTIONS: 'crm_interactions_v2',
-};
-
-function loadFromStorage<T>(key: string, fallback: T): T {
-  try {
-    const item = localStorage.getItem(key);
-    return item ? JSON.parse(item) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveToStorage<T>(key: string, data: T): string | null {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-    return null;
-  } catch (err) {
-    console.error(`Failed to save to localStorage [${key}]:`, err);
-    return 'Could not save changes to browser storage. Your browser storage may be full or restricted.';
-  }
-}
-
 export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Primary state backed by localStorage
-  const [clients, setClients] = useState<Client[]>(() =>
-    loadFromStorage(STORAGE_KEYS.CLIENTS, INITIAL_CLIENTS)
-  );
-  const [followUps, setFollowUps] = useState<FollowUp[]>(() =>
-    loadFromStorage(STORAGE_KEYS.FOLLOW_UPS, INITIAL_FOLLOW_UPS)
-  );
-  const [meetings, setMeetings] = useState<Meeting[]>(() =>
-    loadFromStorage(STORAGE_KEYS.MEETINGS, INITIAL_MEETINGS)
-  );
-  const [deals, setDeals] = useState<Deal[]>(() =>
-    loadFromStorage(STORAGE_KEYS.DEALS, INITIAL_DEALS)
-  );
-  const [activities, setActivities] = useState<Activity[]>(() =>
-    loadFromStorage(STORAGE_KEYS.ACTIVITIES, INITIAL_ACTIVITIES)
-  );
-  const [interactions, setInteractions] = useState<InteractionLog[]>(() =>
-    loadFromStorage(STORAGE_KEYS.INTERACTIONS, [])
-  );
+  const { user } = useAuth();
+
+  const [clients, setClients] = useState<Client[]>([]);
+  const [followUps, setFollowUps] = useState<FollowUp[]>([]);
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [interactions, setInteractions] = useState<InteractionLog[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState<boolean>(false);
 
   // UI state
   const [activePage, setActivePage] = useState<ActivePage>('dashboard');
@@ -177,46 +159,111 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [storageError, setStorageError] = useState<string | null>(null);
   const clearStorageError = () => setStorageError(null);
 
-  // Sync to localStorage
-  useEffect(() => {
-    const err = saveToStorage(STORAGE_KEYS.CLIENTS, clients);
-    if (err) setStorageError(err);
-  }, [clients]);
-  useEffect(() => {
-    const err = saveToStorage(STORAGE_KEYS.FOLLOW_UPS, followUps);
-    if (err) setStorageError(err);
-  }, [followUps]);
-  useEffect(() => {
-    const err = saveToStorage(STORAGE_KEYS.MEETINGS, meetings);
-    if (err) setStorageError(err);
-  }, [meetings]);
-  useEffect(() => {
-    const err = saveToStorage(STORAGE_KEYS.DEALS, deals);
-    if (err) setStorageError(err);
-  }, [deals]);
-  useEffect(() => {
-    const err = saveToStorage(STORAGE_KEYS.ACTIVITIES, activities);
-    if (err) setStorageError(err);
-  }, [activities]);
-  useEffect(() => {
-    const err = saveToStorage(STORAGE_KEYS.INTERACTIONS, interactions);
-    if (err) setStorageError(err);
-  }, [interactions]);
-
   // Filters & search
   const [searchQuery, setSearchQuery] = useState('');
   const [clientInterestFilter, setClientInterestFilter] = useState<'All' | InterestLevel>('All');
   const [clientPipelineFilter, setClientPipelineFilter] = useState<'All' | PipelineStage>('All');
-  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('month');
-  const [customDateRange, setCustomDateRange] = useState({
-    start: new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0],
-    end: new Date().toISOString().split('T')[0],
-  });
 
   // Modals
   const [isAddClientModalOpen, setIsAddClientModalOpen] = useState(false);
   const [selectedClientForModal, setSelectedClientForModal] = useState<Client | null>(null);
   const [interactionModal, setInteractionModal] = useState<InteractionModalState | null>(null);
+
+  const loadBrokerData = useCallback(async () => {
+    if (!supabase || !user) {
+      setClients([]);
+      setFollowUps([]);
+      setMeetings([]);
+      setDeals([]);
+      setActivities([]);
+      setInteractions([]);
+      setSelectedClientForModal(null);
+      setInteractionModal(null);
+      setIsAddClientModalOpen(false);
+      setActivePage('dashboard');
+      setIsLoadingData(false);
+      return;
+    }
+
+    setIsLoadingData(true);
+    setStorageError(null);
+
+    try {
+      const [
+        clientsRes,
+        followUpsRes,
+        meetingsRes,
+        dealsRes,
+        activitiesRes,
+        interactionsRes,
+      ] = await Promise.all([
+        supabase
+          .from('clients')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('follow_ups')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('scheduled_date', { ascending: true }),
+        supabase
+          .from('meetings')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('scheduled_at', { ascending: true }),
+        supabase
+          .from('deals')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('deal_date', { ascending: false }),
+        supabase
+          .from('activities')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('occurred_at', { ascending: false })
+          .limit(100),
+        supabase
+          .from('interaction_logs')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('occurred_at', { ascending: false }),
+      ]);
+
+      const firstError =
+        clientsRes.error ||
+        followUpsRes.error ||
+        meetingsRes.error ||
+        dealsRes.error ||
+        activitiesRes.error ||
+        interactionsRes.error;
+
+      if (firstError) {
+        setStorageError(`Unable to load CRM data: ${firstError.message}`);
+        setIsLoadingData(false);
+        return;
+      }
+
+      const mappedClients = (clientsRes.data || []).map(mapClientRow);
+      const clientMap = new Map(mappedClients.map((c) => [c.id, c]));
+
+      setClients(mappedClients);
+      setFollowUps((followUpsRes.data || []).map((r) => mapFollowUpRow(r, clientMap)));
+      setMeetings((meetingsRes.data || []).map((r) => mapMeetingRow(r, clientMap)));
+      setDeals((dealsRes.data || []).map((r) => mapDealRow(r, clientMap)));
+      setActivities((activitiesRes.data || []).map((r) => mapActivityRow(r, clientMap)));
+      setInteractions((interactionsRes.data || []).map((r) => mapInteractionRow(r, clientMap)));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unexpected error loading CRM data.';
+      setStorageError(msg);
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void loadBrokerData();
+  }, [loadBrokerData]);
 
   // Derived: Summary counts
   const summaryCounts = useMemo(() => {
@@ -243,7 +290,7 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Derived: Today's Priority Clients
   const dailyPriorityClients = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateIso();
     return clients
       .filter((c) => {
         if (c.interestLevel === 'Not Interested') return false;
@@ -257,7 +304,7 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Derived: Follow-ups
   const { todayFollowUps, overdueFollowUps } = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateIso();
     const todayList: FollowUp[] = [];
     const overdueList: FollowUp[] = [];
 
@@ -275,7 +322,7 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Derived: Today's & Upcoming Meetings
   const todayMeetings = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateIso();
     return [...meetings]
       .filter((m) => m.date === todayStr && m.status !== 'Cancelled')
       .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
@@ -288,124 +335,37 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       .slice(0, 5);
   }, [meetings]);
 
-  // Derived: Revenue & Deals based strictly on selected PeriodFilter
-  const revenueStats: RevenueStats = useMemo(() => {
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-
-    // Calculate start boundary for filter
-    let periodStart = new Date();
-    if (periodFilter === 'week') {
-      periodStart.setDate(now.getDate() - 7);
-    } else if (periodFilter === 'month') {
-      periodStart.setMonth(now.getMonth() - 1);
-    } else if (periodFilter === 'year') {
-      periodStart.setFullYear(now.getFullYear() - 1);
-    } else if (periodFilter === 'custom') {
-      periodStart = new Date(customDateRange.start);
-    }
-
-    const startStr = periodStart.toISOString().split('T')[0];
-    const endStr = periodFilter === 'custom' ? customDateRange.end : todayStr;
-
-    // Filter deals falling within the date window
-    const periodDeals = deals.filter((d) => {
-      return d.dealDate >= startStr && d.dealDate <= endStr;
-    });
-
-    let brokerageEarned = 0;
-    let pendingBrokerage = 0;
-    let dealsClosed = 0;
-    let unitsSold = 0;
-    let totalTransactionValue = 0;
-
-    periodDeals.forEach((d) => {
-      if (d.dealStatus !== 'Cancelled') {
-        brokerageEarned += d.brokerageReceived;
-        pendingBrokerage += d.remainingBalance;
-        totalTransactionValue += d.propertyTransactionValue;
-      }
-      if (d.dealStatus === 'Closed') {
-        dealsClosed++;
-        unitsSold += d.unitsSold || 1;
-      }
-    });
-
-    // Generate trend data based on period
-    let trendData: { period: string; brokerage: number; dealCount: number }[] = [];
-
-    if (periodFilter === 'week') {
-      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      trendData = days.map((day, idx) => ({
-        period: day,
-        brokerage: idx === 1 ? 2.7 : idx === 4 ? 3.0 : idx === 6 ? 6.27 : 0.8,
-        dealCount: idx === 1 || idx === 4 || idx === 6 ? 1 : 0,
-      }));
-    } else if (periodFilter === 'month') {
-      trendData = [
-        { period: 'Week 1', brokerage: 2.8, dealCount: 1 },
-        { period: 'Week 2', brokerage: 4.8, dealCount: 1 },
-        { period: 'Week 3', brokerage: 6.27, dealCount: 1 },
-        { period: 'Week 4', brokerage: 3.0, dealCount: 1 },
-      ];
-    } else {
-      trendData = [
-        { period: 'Q1', brokerage: 8.5, dealCount: 3 },
-        { period: 'Q2', brokerage: 12.4, dealCount: 4 },
-        { period: 'Q3', brokerage: 9.8, dealCount: 3 },
-        { period: 'Q4', brokerage: 16.77, dealCount: 5 },
-      ];
-    }
-
-    return {
-      brokerageEarned,
-      pendingBrokerage,
-      dealsClosed,
-      unitsSold,
-      totalTransactionValue,
-      trendData,
-    };
-  }, [deals, periodFilter, customDateRange]);
-
-  // Derived: Lead source stats
+  // Derived: Lead source stats (client-focused)
   const leadSourceStats: LeadSourceStat[] = useMemo(() => {
     const totalLeads = clients.length || 1;
     return LEAD_SOURCES.map((source) => {
       const sourceClients = clients.filter((c) => c.leadSource === source);
       const count = sourceClients.length;
       const hotLeads = sourceClients.filter((c) => c.interestLevel === 'Hot').length;
-
-      // Closed deals for clients of this source
       const clientIds = new Set(sourceClients.map((c) => c.id));
-      const sourceDeals = deals.filter(
+      const closedDeals = deals.filter(
         (d) => clientIds.has(d.clientId) && d.dealStatus === 'Closed'
-      );
-      const closedDeals = sourceDeals.length;
-      const totalBrokerage = sourceDeals.reduce((sum, d) => sum + d.brokerageReceived, 0);
+      ).length;
 
       return {
         source,
         count,
-        percentage: Math.round((count / totalLeads) * 100),
+        percentage: clients.length === 0 ? 0 : Math.round((count / totalLeads) * 100),
         hotLeads,
         closedDeals,
-        totalBrokerage,
       };
     }).sort((a, b) => b.count - a.count);
   }, [clients, deals]);
 
-  // Derived: Filtered clients for Clients Page
+  // Derived: Filtered clients
   const filteredClients = useMemo(() => {
     return clients.filter((c) => {
-      // Interest filter
       if (clientInterestFilter !== 'All' && c.interestLevel !== clientInterestFilter) {
         return false;
       }
-      // Pipeline filter
       if (clientPipelineFilter !== 'All' && c.pipelineStage !== clientPipelineFilter) {
         return false;
       }
-      // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.trim().toLowerCase();
         const queryDigits = normalizePhoneDigits(searchQuery);
@@ -429,87 +389,154 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const recentActivities = useMemo(() => {
     return [...activities]
       .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      .slice(0, 10);
+      .slice(0, 12);
   }, [activities]);
 
-  // Actions
-  const addClient = (data: Omit<Client, 'id' | 'createdAt'>): Client => {
-    const newClient: Client = {
-      ...data,
-      id: `client-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-      lastContactedAt: new Date().toISOString(),
-    };
+  // CRUD: Add Client
+  const addClient = async (data: Omit<Client, 'id' | 'createdAt'>): Promise<Client | null> => {
+    if (!supabase || !user) return null;
 
+    const nowIso = new Date().toISOString();
+    const { data: insertedRow, error } = await supabase
+      .from('clients')
+      .insert({
+        user_id: user.id,
+        name: data.name.trim(),
+        phone: data.phone,
+        email: data.email || null,
+        requirement: data.requirement.trim(),
+        property_type: data.propertyType,
+        preferred_locations: data.preferredLocations,
+        budget_min: data.budgetMin ?? null,
+        budget_max: data.budgetMax ?? null,
+        interest_level: data.interestLevel,
+        pipeline_stage: data.pipelineStage || 'New',
+        lead_source: data.leadSource,
+        notes: data.notes.trim(),
+        last_contacted_at: nowIso,
+        next_follow_up_date: data.nextFollowUpDate || null,
+        is_priority: Boolean(data.isPriority),
+      })
+      .select('*')
+      .single();
+
+    if (error || !insertedRow) {
+      setStorageError(`Could not save client: ${error?.message || 'Unknown error'}`);
+      return null;
+    }
+
+    const newClient = mapClientRow(insertedRow);
     const displayName = getClientDisplayName(newClient);
-
     setClients((prev) => [newClient, ...prev]);
 
-    // Log Activity
-    const reqPart = newClient.requirement.trim() ? ` for ${newClient.requirement.trim()}` : '';
+    const reqPart = newClient.requirement ? ` for ${newClient.requirement}` : '';
     const locPart =
       newClient.preferredLocations.length > 0
         ? ` (${newClient.preferredLocations.join(', ')})`
         : '';
 
-    const newActivity: Activity = {
-      id: `act-${Date.now()}`,
-      type: 'client_added',
-      title: 'New Client Added',
-      description: `${displayName} added${reqPart}${locPart} via ${newClient.leadSource}.`,
-      timestamp: new Date().toISOString(),
-      clientId: newClient.id,
-      clientName: displayName,
-    };
-    setActivities((prev) => [newActivity, ...prev]);
+    const { data: actRow } = await supabase
+      .from('activities')
+      .insert({
+        user_id: user.id,
+        client_id: newClient.id,
+        activity_type: 'client_added',
+        title: 'New Client Added',
+        description: `${displayName} added${reqPart}${locPart} via ${newClient.leadSource}.`,
+        occurred_at: nowIso,
+      })
+      .select('*')
+      .single();
 
-    // If nextFollowUpDate was set, create a follow up
+    if (actRow) {
+      const tempMap = new Map([[newClient.id, newClient]]);
+      setActivities((prev) => [mapActivityRow(actRow, tempMap), ...prev]);
+    }
+
     if (newClient.nextFollowUpDate) {
-      const newFollowUp: FollowUp = {
-        id: `fu-${Date.now()}`,
-        clientId: newClient.id,
-        clientName: displayName,
-        clientPhone: newClient.phone,
-        scheduledDate: newClient.nextFollowUpDate,
-        dueTime: '11:00 AM',
-        status: 'Pending',
-        priority: newClient.interestLevel === 'Hot' ? 'High' : 'Medium',
-        note: newClient.requirement.trim()
-          ? `Follow-up for ${newClient.requirement.trim()}`
-          : 'Initial follow-up call',
-        propertyRequirement: newClient.requirement.trim() || 'Not specified',
-      };
-      setFollowUps((prev) => [newFollowUp, ...prev]);
+      const { data: fuRow } = await supabase
+        .from('follow_ups')
+        .insert({
+          user_id: user.id,
+          client_id: newClient.id,
+          scheduled_date: newClient.nextFollowUpDate,
+          due_time: '11:00 AM',
+          status: 'Pending',
+          priority: newClient.interestLevel === 'Hot' ? 'High' : 'Medium',
+          note: newClient.requirement
+            ? `Follow-up for ${newClient.requirement}`
+            : 'Initial follow-up call',
+          property_requirement: newClient.requirement || 'Not specified',
+        })
+        .select('*')
+        .single();
+
+      if (fuRow) {
+        const tempMap = new Map([[newClient.id, newClient]]);
+        setFollowUps((prev) => [mapFollowUpRow(fuRow, tempMap), ...prev]);
+      }
     }
 
     return newClient;
   };
 
-  const updateClient = (id: string, updates: Partial<Client>) => {
+  // CRUD: Update Client
+  const updateClient = async (id: string, updates: Partial<Client>): Promise<void> => {
+    if (!supabase || !user) return;
+
     const existing = clients.find((c) => c.id === id);
-    const updated = existing ? { ...existing, ...updates } : null;
+    if (!existing) return;
 
-    setClients((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
-    );
+    const dbPayload: Database['public']['Tables']['clients']['Update'] = {};
+    if (updates.name !== undefined) dbPayload.name = updates.name;
+    if (updates.phone !== undefined) dbPayload.phone = updates.phone;
+    if (updates.email !== undefined) dbPayload.email = updates.email || null;
+    if (updates.requirement !== undefined) dbPayload.requirement = updates.requirement;
+    if (updates.propertyType !== undefined) dbPayload.property_type = updates.propertyType;
+    if (updates.preferredLocations !== undefined)
+      dbPayload.preferred_locations = updates.preferredLocations;
+    if (updates.budgetMin !== undefined) dbPayload.budget_min = updates.budgetMin;
+    if (updates.budgetMax !== undefined) dbPayload.budget_max = updates.budgetMax;
+    if (updates.interestLevel !== undefined) dbPayload.interest_level = updates.interestLevel;
+    if (updates.pipelineStage !== undefined) dbPayload.pipeline_stage = updates.pipelineStage;
+    if (updates.leadSource !== undefined) dbPayload.lead_source = updates.leadSource;
+    if (updates.notes !== undefined) dbPayload.notes = updates.notes;
+    if (updates.lastContactedAt !== undefined)
+      dbPayload.last_contacted_at = updates.lastContactedAt;
+    if (updates.nextFollowUpDate !== undefined)
+      dbPayload.next_follow_up_date = updates.nextFollowUpDate || null;
+    if (updates.isPriority !== undefined) dbPayload.is_priority = updates.isPriority;
 
-    setSelectedClientForModal((prev) =>
-      prev && prev.id === id ? { ...prev, ...updates } : prev
-    );
+    const { data: updatedRow, error } = await supabase
+      .from('clients')
+      .update(dbPayload)
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .select('*')
+      .single();
 
-    if (updated && (updates.name !== undefined || updates.phone !== undefined)) {
-      const displayName = getClientDisplayName(updated);
+    if (error || !updatedRow) {
+      setStorageError(`Could not update client: ${error?.message || 'Unknown error'}`);
+      return;
+    }
+
+    const updatedClient = mapClientRow(updatedRow);
+    setClients((prev) => prev.map((c) => (c.id === id ? updatedClient : c)));
+    setSelectedClientForModal((prev) => (prev && prev.id === id ? updatedClient : prev));
+
+    if (updates.name !== undefined || updates.phone !== undefined) {
+      const displayName = getClientDisplayName(updatedClient);
       setFollowUps((prev) =>
         prev.map((fu) =>
           fu.clientId === id
-            ? { ...fu, clientName: displayName, clientPhone: updated.phone }
+            ? { ...fu, clientName: displayName, clientPhone: updatedClient.phone }
             : fu
         )
       );
       setMeetings((prev) =>
         prev.map((m) =>
           m.clientId === id
-            ? { ...m, clientName: displayName, clientPhone: updated.phone }
+            ? { ...m, clientName: displayName, clientPhone: updatedClient.phone }
             : m
         )
       );
@@ -525,177 +552,344 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const deleteClient = (id: string) => {
+  // CRUD: Delete Client (cascades in DB)
+  const deleteClient = async (id: string): Promise<void> => {
+    if (!supabase || !user) return;
+
+    const { error } = await supabase
+      .from('clients')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', user.id);
+
+    if (error) {
+      setStorageError(`Could not delete client: ${error.message}`);
+      return;
+    }
+
     setClients((prev) => prev.filter((c) => c.id !== id));
+    setFollowUps((prev) => prev.filter((fu) => fu.clientId !== id));
+    setMeetings((prev) => prev.filter((m) => m.clientId !== id));
+    setDeals((prev) => prev.filter((d) => d.clientId !== id));
+    setActivities((prev) => prev.filter((a) => a.clientId !== id));
+    setInteractions((prev) => prev.filter((i) => i.clientId !== id));
     setSelectedClientForModal((prev) => (prev && prev.id === id ? null : prev));
   };
 
-  const markFollowUpCompleted = (id: string) => {
+  // CRUD: Mark Follow-up Completed
+  const markFollowUpCompleted = async (id: string): Promise<void> => {
+    if (!supabase || !user) return;
     const followUp = followUps.find((fu) => fu.id === id);
     if (!followUp) return;
+
+    const { error } = await supabase
+      .from('follow_ups')
+      .update({ status: 'Completed' })
+      .eq('id', id)
+      .eq('user_id', user.id);
+
+    if (error) {
+      setStorageError(`Could not update follow-up: ${error.message}`);
+      return;
+    }
 
     setFollowUps((prev) =>
       prev.map((fu) => (fu.id === id ? { ...fu, status: 'Completed' } : fu))
     );
 
-    // Log activity
-    const newActivity: Activity = {
-      id: `act-${Date.now()}`,
-      type: 'followup_completed',
-      title: 'Follow-up Marked Completed',
-      description: `Completed scheduled follow-up with ${followUp.clientName}: "${followUp.note}"`,
-      timestamp: new Date().toISOString(),
-      clientId: followUp.clientId,
-      clientName: followUp.clientName,
-    };
-    setActivities((prev) => [newActivity, ...prev]);
+    const { data: actRow } = await supabase
+      .from('activities')
+      .insert({
+        user_id: user.id,
+        client_id: followUp.clientId,
+        activity_type: 'followup_completed',
+        title: 'Follow-up Marked Completed',
+        description: `Completed follow-up with ${followUp.clientName}: "${followUp.note}"`,
+        occurred_at: new Date().toISOString(),
+      })
+      .select('*')
+      .single();
+
+    if (actRow) {
+      const clientMap = new Map(clients.map((c) => [c.id, c]));
+      setActivities((prev) => [mapActivityRow(actRow, clientMap), ...prev]);
+    }
   };
 
-  const addFollowUp = (data: Omit<FollowUp, 'id' | 'status'>) => {
-    const newFollowUp: FollowUp = {
-      ...data,
-      id: `fu-${Date.now()}`,
-      status: 'Pending',
-    };
-    setFollowUps((prev) => [newFollowUp, ...prev]);
+  // CRUD: Add Follow-up
+  const addFollowUp = async (data: Omit<FollowUp, 'id' | 'status'>): Promise<void> => {
+    if (!supabase || !user) return;
+
+    const { data: insertedRow, error } = await supabase
+      .from('follow_ups')
+      .insert({
+        user_id: user.id,
+        client_id: data.clientId,
+        scheduled_date: data.scheduledDate,
+        due_time: data.dueTime,
+        status: 'Pending',
+        priority: data.priority,
+        note: data.note,
+        property_requirement: data.propertyRequirement,
+      })
+      .select('*')
+      .single();
+
+    if (error || !insertedRow) {
+      setStorageError(`Could not schedule follow-up: ${error?.message || 'Unknown error'}`);
+      return;
+    }
+
+    const clientMap = new Map(clients.map((c) => [c.id, c]));
+    setFollowUps((prev) => [mapFollowUpRow(insertedRow, clientMap), ...prev]);
+
+    const targetClient = clientMap.get(data.clientId);
+    if (
+      targetClient &&
+      (!targetClient.nextFollowUpDate || data.scheduledDate < targetClient.nextFollowUpDate)
+    ) {
+      await updateClient(data.clientId, { nextFollowUpDate: data.scheduledDate });
+    }
   };
 
-  const updateMeetingStatus = (id: string, status: Meeting['status']) => {
+  // CRUD: Add Meeting / Site Visit
+  const addMeeting = async (data: AddMeetingInput): Promise<void> => {
+    if (!supabase || !user) return;
+
+    const client = clients.find((c) => c.id === data.clientId);
+    if (!client) return;
+
+    const scheduledAtIso = combineLocalDateAndTimeToIso(data.date, data.time);
+
+    const { data: insertedRow, error } = await supabase
+      .from('meetings')
+      .insert({
+        user_id: user.id,
+        client_id: data.clientId,
+        property_name: data.propertyName.trim(),
+        location: data.location.trim(),
+        scheduled_at: scheduledAtIso,
+        meeting_type: data.type,
+        status: 'Scheduled',
+        notes: (data.notes || '').trim(),
+      })
+      .select('*')
+      .single();
+
+    if (error || !insertedRow) {
+      setStorageError(`Could not schedule visit: ${error?.message || 'Unknown error'}`);
+      return;
+    }
+
+    const clientMap = new Map(clients.map((c) => [c.id, c]));
+    const newMeeting = mapMeetingRow(insertedRow, clientMap);
+    setMeetings((prev) => [...prev, newMeeting]);
+
+    const displayName = getClientDisplayName(client);
+    const { data: actRow } = await supabase
+      .from('activities')
+      .insert({
+        user_id: user.id,
+        client_id: data.clientId,
+        activity_type: 'meeting_scheduled',
+        title: `${data.type} Scheduled`,
+        description: `${displayName} · ${data.propertyName.trim()} (${data.location.trim()}) on ${data.date} at ${data.time}.`,
+        occurred_at: new Date().toISOString(),
+      })
+      .select('*')
+      .single();
+
+    if (actRow) {
+      setActivities((prev) => [mapActivityRow(actRow, clientMap), ...prev]);
+    }
+  };
+
+  // CRUD: Update Meeting Status
+  const updateMeetingStatus = async (id: string, status: Meeting['status']): Promise<void> => {
+    if (!supabase || !user) return;
+    const meeting = meetings.find((m) => m.id === id);
+    if (!meeting) return;
+
+    const { error } = await supabase
+      .from('meetings')
+      .update({ status })
+      .eq('id', id)
+      .eq('user_id', user.id);
+
+    if (error) {
+      setStorageError(`Could not update meeting: ${error.message}`);
+      return;
+    }
+
     setMeetings((prev) =>
       prev.map((m) => (m.id === id ? { ...m, status } : m))
     );
 
-    const meeting = meetings.find((m) => m.id === id);
-    if (meeting && status === 'Completed') {
-      const newActivity: Activity = {
-        id: `act-${Date.now()}`,
-        type: 'site_visit_completed',
-        title: 'Site Visit Completed',
-        description: `Site visit completed at ${meeting.propertyName} with ${meeting.clientName}.`,
-        timestamp: new Date().toISOString(),
-        clientId: meeting.clientId,
-        clientName: meeting.clientName,
-      };
-      setActivities((prev) => [newActivity, ...prev]);
+    if (status === 'Completed') {
+      const { data: actRow } = await supabase
+        .from('activities')
+        .insert({
+          user_id: user.id,
+          client_id: meeting.clientId,
+          activity_type: 'site_visit_completed',
+          title: 'Site Visit Completed',
+          description: `Visit completed at ${meeting.propertyName} with ${meeting.clientName}.`,
+          occurred_at: new Date().toISOString(),
+        })
+        .select('*')
+        .single();
+
+      if (actRow) {
+        const clientMap = new Map(clients.map((c) => [c.id, c]));
+        setActivities((prev) => [mapActivityRow(actRow, clientMap), ...prev]);
+      }
     }
   };
 
-  const addDeal = (data: Omit<Deal, 'id' | 'dealNumber'>) => {
-    const dealNumber = `DL-2026-${Math.floor(100 + Math.random() * 900)}`;
-    const newDeal: Deal = {
-      ...data,
-      id: `deal-${Date.now()}`,
-      dealNumber,
-    };
+  // CRUD: Add Deal (optional financials)
+  const addDeal = async (data: Omit<Deal, 'id' | 'dealNumber'>): Promise<void> => {
+    if (!supabase || !user) return;
+
+    const dealNumber = `DL-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+
+    const { data: insertedRow, error } = await supabase
+      .from('deals')
+      .insert({
+        user_id: user.id,
+        client_id: data.clientId,
+        deal_number: dealNumber,
+        property_name: data.propertyName,
+        unit_details: data.unitDetails,
+        units_sold: data.unitsSold ?? null,
+        property_transaction_value: data.propertyTransactionValue ?? null,
+        brokerage_percentage: data.brokeragePercentage ?? null,
+        agreed_brokerage: data.agreedBrokerage ?? null,
+        brokerage_received: data.brokerageReceived ?? null,
+        remaining_balance: data.remainingBalance ?? null,
+        deal_status: data.dealStatus,
+        payment_status: data.paymentStatus ?? null,
+        deal_date: data.dealDate,
+        developer_or_seller: data.developerOrSeller,
+      })
+      .select('*')
+      .single();
+
+    if (error || !insertedRow) {
+      setStorageError(`Could not save deal: ${error?.message || 'Unknown error'}`);
+      return;
+    }
+
+    const clientMap = new Map(clients.map((c) => [c.id, c]));
+    const newDeal = mapDealRow(insertedRow, clientMap);
     setDeals((prev) => [newDeal, ...prev]);
 
-    const newActivity: Activity = {
-      id: `act-${Date.now()}`,
-      type: newDeal.dealStatus === 'Closed' ? 'deal_closed' : 'deal_created',
-      title: newDeal.dealStatus === 'Closed' ? 'Deal Closed & Logged' : 'New Deal In Progress',
-      description: `${newDeal.clientName} - ${newDeal.propertyName} (${newDeal.unitDetails}). Brokerage: ₹${newDeal.agreedBrokerage.toLocaleString('en-IN')}`,
-      timestamp: new Date().toISOString(),
-      clientId: newDeal.clientId,
-      clientName: newDeal.clientName,
-    };
-    setActivities((prev) => [newActivity, ...prev]);
-  };
+    const valNote =
+      newDeal.propertyTransactionValue !== null && newDeal.propertyTransactionValue !== undefined
+        ? ` · ${formatINR(newDeal.propertyTransactionValue, true)}`
+        : '';
 
-  // User correction #1: Manual activity logging after Call or WhatsApp interaction
-  const logManualInteraction = (data: Omit<InteractionLog, 'id' | 'timestamp'>) => {
-    const client = clients.find((c) => c.id === data.clientId);
-    const displayName = client ? getClientDisplayName(client) : data.clientName;
+    const { data: actRow } = await supabase
+      .from('activities')
+      .insert({
+        user_id: user.id,
+        client_id: newDeal.clientId,
+        activity_type: newDeal.dealStatus === 'Closed' ? 'deal_closed' : 'deal_created',
+        title: newDeal.dealStatus === 'Closed' ? 'Deal Closed' : 'Deal Logged',
+        description: `${newDeal.clientName} - ${newDeal.propertyName}${
+          newDeal.unitDetails ? ` (${newDeal.unitDetails})` : ''
+        }${valNote}`,
+        occurred_at: new Date().toISOString(),
+      })
+      .select('*')
+      .single();
 
-    const newLog: InteractionLog = {
-      ...data,
-      clientName: displayName,
-      id: `int-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-    };
-
-    setInteractions((prev) => [newLog, ...prev]);
-
-    // Update client's lastContactedAt
-    updateClient(newLog.clientId, {
-      lastContactedAt: newLog.timestamp,
-      ...(newLog.followUpDate ? { nextFollowUpDate: newLog.followUpDate } : {}),
-    });
-
-    // Create Activity entry
-    const noteText = newLog.notes ? ` — ${newLog.notes}` : '';
-    const followUpText = newLog.followUpDate
-      ? ` Follow-up: ${newLog.followUpDate}${newLog.followUpTime ? ` at ${newLog.followUpTime}` : ''}.`
-      : '';
-
-    const newActivity: Activity = {
-      id: `act-${Date.now()}`,
-      type: newLog.type === 'Call' ? 'call' : 'whatsapp',
-      title: `${newLog.type}: ${newLog.outcome}`,
-      description: `${displayName}${noteText}${followUpText}`,
-      timestamp: newLog.timestamp,
-      clientId: newLog.clientId,
-      clientName: displayName,
-    };
-    setActivities((prev) => [newActivity, ...prev]);
-
-    // If a follow up date was provided, create a pending follow-up entry
-    if (newLog.followUpDate) {
-      const newFollowUp: FollowUp = {
-        id: `fu-${Date.now()}`,
-        clientId: newLog.clientId,
-        clientName: displayName,
-        clientPhone: client?.phone || '',
-        scheduledDate: newLog.followUpDate,
-        dueTime: newLog.followUpTime || '11:00 AM',
-        status: 'Pending',
-        priority: 'High',
-        note: newLog.notes
-          ? `${newLog.outcome}: ${newLog.notes}`
-          : `Follow-up after ${newLog.type.toLowerCase()} (${newLog.outcome})`,
-        propertyRequirement: client?.requirement || 'Not specified',
-      };
-      setFollowUps((prev) => [newFollowUp, ...prev]);
+    if (actRow) {
+      setActivities((prev) => [mapActivityRow(actRow, clientMap), ...prev]);
     }
   };
 
-  // User correction #4: Mock simulated lead import
-  const simulateMockLeadInflux = () => {
-    const mockNames = ['Gaurav Kulkarni', 'Meera Singhal', 'Nitin Deshpande', 'Siddharth Rao'];
-    const mockSources: LeadSource[] = ['MagicBricks', 'Meta Ads', '99acres', 'Housing.com'];
-    const mockLocs = ['Baner', 'Wakad', 'Kharadi', 'Hinjewadi'];
-    const mockTypes = ['2 BHK', '3 BHK'] as const;
+  // CRUD: Manual Interaction Log (Call / WhatsApp)
+  const logManualInteraction = async (
+    data: Omit<InteractionLog, 'id' | 'timestamp'>
+  ): Promise<void> => {
+    if (!supabase || !user) return;
 
-    const randomName = mockNames[Math.floor(Math.random() * mockNames.length)];
-    const randomSource = mockSources[Math.floor(Math.random() * mockSources.length)];
-    const randomLoc = mockLocs[Math.floor(Math.random() * mockLocs.length)];
-    const randomType = mockTypes[Math.floor(Math.random() * mockTypes.length)];
+    const client = clients.find((c) => c.id === data.clientId);
+    const displayName = client ? getClientDisplayName(client) : data.clientName;
+    const nowIso = new Date().toISOString();
 
-    addClient({
-      name: `${randomName}`,
-      phone: `98${Math.floor(10000000 + Math.random() * 90000000)}`,
-      email: `${randomName.toLowerCase().replace(' ', '.')}@example.com`,
-      requirement: `${randomType} in ${randomLoc}`,
-      propertyType: randomType,
-      preferredLocations: [randomLoc],
-      budgetMin: 7500000,
-      budgetMax: 9500000,
-      interestLevel: 'Hot',
-      pipelineStage: 'New',
-      leadSource: randomSource,
-      notes: `Simulated inbound lead from ${randomSource} portal inquiry. Client submitted form 5 minutes ago.`,
-      nextFollowUpDate: new Date().toISOString().split('T')[0],
-      isPriority: true,
+    const { data: insertedLog, error } = await supabase
+      .from('interaction_logs')
+      .insert({
+        user_id: user.id,
+        client_id: data.clientId,
+        interaction_type: data.type,
+        outcome: data.outcome,
+        notes: data.notes,
+        follow_up_date: data.followUpDate || null,
+        follow_up_time: data.followUpTime || null,
+        occurred_at: nowIso,
+      })
+      .select('*')
+      .single();
+
+    if (error || !insertedLog) {
+      setStorageError(`Could not log interaction: ${error?.message || 'Unknown error'}`);
+      return;
+    }
+
+    const clientMap = new Map(clients.map((c) => [c.id, c]));
+    setInteractions((prev) => [mapInteractionRow(insertedLog, clientMap), ...prev]);
+
+    await updateClient(data.clientId, {
+      lastContactedAt: nowIso,
+      ...(data.followUpDate ? { nextFollowUpDate: data.followUpDate } : {}),
     });
-  };
 
-  const resetToMockData = () => {
-    localStorage.clear();
-    setClients(INITIAL_CLIENTS);
-    setFollowUps(INITIAL_FOLLOW_UPS);
-    setMeetings(INITIAL_MEETINGS);
-    setDeals(INITIAL_DEALS);
-    setActivities(INITIAL_ACTIVITIES);
-    setInteractions([]);
+    const noteText = data.notes ? ` — ${data.notes}` : '';
+    const followUpText = data.followUpDate
+      ? ` Follow-up: ${data.followUpDate}${data.followUpTime ? ` at ${data.followUpTime}` : ''}.`
+      : '';
+
+    const { data: actRow } = await supabase
+      .from('activities')
+      .insert({
+        user_id: user.id,
+        client_id: data.clientId,
+        activity_type: data.type === 'Call' ? 'call' : 'whatsapp',
+        title: `${data.type}: ${data.outcome}`,
+        description: `${displayName}${noteText}${followUpText}`,
+        occurred_at: nowIso,
+      })
+      .select('*')
+      .single();
+
+    if (actRow) {
+      setActivities((prev) => [mapActivityRow(actRow, clientMap), ...prev]);
+    }
+
+    if (data.followUpDate) {
+      const { data: fuRow } = await supabase
+        .from('follow_ups')
+        .insert({
+          user_id: user.id,
+          client_id: data.clientId,
+          scheduled_date: data.followUpDate,
+          due_time: data.followUpTime || '11:00 AM',
+          status: 'Pending',
+          priority: 'High',
+          note: data.notes
+            ? `${data.outcome}: ${data.notes}`
+            : `Follow-up after ${data.type.toLowerCase()} (${data.outcome})`,
+          property_requirement: client?.requirement || 'Not specified',
+        })
+        .select('*')
+        .single();
+
+      if (fuRow) {
+        setFollowUps((prev) => [mapFollowUpRow(fuRow, clientMap), ...prev]);
+      }
+    }
   };
 
   return (
@@ -707,6 +901,7 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         deals,
         activities,
         interactions,
+        isLoadingData,
         activePage,
         setActivePage,
         sidebarCollapsed,
@@ -725,33 +920,28 @@ export const CrmProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setClientInterestFilter,
         clientPipelineFilter,
         setClientPipelineFilter,
-        periodFilter,
-        setPeriodFilter,
-        customDateRange,
-        setCustomDateRange,
         isAddClientModalOpen,
         setIsAddClientModalOpen,
         selectedClientForModal,
         setSelectedClientForModal,
         interactionModal,
         setInteractionModal,
+        refreshData: loadBrokerData,
         addClient,
         updateClient,
         deleteClient,
         markFollowUpCompleted,
         addFollowUp,
+        addMeeting,
         updateMeetingStatus,
         addDeal,
         logManualInteraction,
-        simulateMockLeadInflux,
-        resetToMockData,
         summaryCounts,
         dailyPriorityClients,
         todayFollowUps,
         overdueFollowUps,
         todayMeetings,
         upcomingMeetings,
-        revenueStats,
         leadSourceStats,
         recentActivities,
         filteredClients,

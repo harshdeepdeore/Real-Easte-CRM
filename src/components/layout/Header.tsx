@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useCrm } from '../../context/CrmContext';
 import { Button } from '../ui/Button';
 import { NotificationMenu } from './NotificationMenu';
@@ -9,24 +10,33 @@ import {
   ChevronDown,
   User,
   ShieldCheck,
-  Building,
-  CheckCircle,
+  Briefcase,
+  LogOut,
   X,
   ArrowRight,
 } from 'lucide-react';
 
-function getGreetingAndDate(): { greeting: string; formattedDate: string } {
-  const now = new Date();
-  const hour = now.getHours();
-  const greeting =
-    hour < 12 ? 'Good morning, Ajay' : hour < 17 ? 'Good afternoon, Ajay' : 'Good evening, Ajay';
-  const formattedDate = now.toLocaleDateString('en-IN', {
+function getGreetingPrefix(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function getFormattedDate(): string {
+  return new Date().toLocaleDateString('en-IN', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   });
-  return { greeting, formattedDate };
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'BR';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 const PAGE_TITLES: Record<string, string> = {
@@ -34,12 +44,13 @@ const PAGE_TITLES: Record<string, string> = {
   'follow-ups': 'Follow-ups',
   meetings: 'Meetings & Site Visits',
   pipeline: 'Pipeline',
-  deals: 'Deals & Revenue',
+  deals: 'Deals',
   'lead-sources': 'Lead Sources',
   settings: 'Settings',
 };
 
 export const Header: React.FC = () => {
+  const { user, profile, signOut } = useAuth();
   const {
     activePage,
     setActivePage,
@@ -50,7 +61,8 @@ export const Header: React.FC = () => {
     setSelectedClientForModal,
   } = useCrm();
 
-  const [headerMeta] = useState(getGreetingAndDate);
+  const [formattedDate] = useState(getFormattedDate);
+  const [greetingPrefix] = useState(getGreetingPrefix);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -90,6 +102,8 @@ export const Header: React.FC = () => {
     }
   }, [mobileSearchOpen]);
 
+  const firstName = profile.brokerName.trim().split(/\s+/)[0] || 'Broker';
+  const initials = getInitials(profile.brokerName);
   const isDashboard = activePage === 'dashboard';
   const showQuickResults =
     searchFocused && activePage !== 'clients' && searchQuery.trim().length > 0;
@@ -112,16 +126,18 @@ export const Header: React.FC = () => {
           {isDashboard ? (
             <div className="flex flex-col lg:flex-row lg:items-baseline lg:gap-2.5 min-w-0">
               <h1 className="font-display text-base sm:text-lg font-semibold text-[var(--color-ink)] tracking-tight truncate">
-                <span className="sm:hidden">Hi, Ajay</span>
-                <span className="hidden sm:inline">{headerMeta.greeting}</span>
+                <span className="sm:hidden">Hi, {firstName}</span>
+                <span className="hidden sm:inline">
+                  {greetingPrefix}, {firstName}
+                </span>
               </h1>
               <span className="text-xs text-[var(--color-muted)] tabular-nums whitespace-nowrap">
-                {headerMeta.formattedDate}
+                {formattedDate}
               </span>
             </div>
           ) : (
             <h1 className="font-display text-base sm:text-lg font-semibold text-[var(--color-ink)] tracking-tight truncate">
-              {PAGE_TITLES[activePage] || 'Prime Realty CRM'}
+              {PAGE_TITLES[activePage] || 'Broker CRM'}
             </h1>
           )}
         </div>
@@ -204,7 +220,7 @@ export const Header: React.FC = () => {
             )}
           </div>
 
-          {/* Compact Search Toggle (< lg: mobile & 768px tablet) */}
+          {/* Compact Search Toggle (< lg) */}
           <button
             type="button"
             onClick={() => setMobileSearchOpen((prev) => !prev)}
@@ -239,10 +255,10 @@ export const Header: React.FC = () => {
               className="h-9 flex items-center gap-2 pl-1.5 pr-1.5 rounded-lg hover:bg-[var(--color-surface-subtle)] border border-transparent hover:border-[var(--color-rule)] transition-colors select-none touch-hit"
             >
               <div className="w-7 h-7 rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent)] border border-[var(--color-accent-border)] font-semibold text-xs flex items-center justify-center shrink-0">
-                AD
+                {initials}
               </div>
-              <span className="hidden xl:inline text-xs font-medium text-[var(--color-ink)] whitespace-nowrap">
-                Ajay
+              <span className="hidden xl:inline text-xs font-medium text-[var(--color-ink)] whitespace-nowrap max-w-[120px] truncate">
+                {firstName}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-[var(--color-muted)] hidden sm:block" />
             </button>
@@ -250,14 +266,23 @@ export const Header: React.FC = () => {
             {profileOpen && (
               <div className="absolute right-0 mt-1.5 w-64 bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] shadow-[var(--shadow-popover)] z-50 overflow-hidden">
                 <div className="p-3.5 border-b border-[var(--color-rule)] bg-[var(--color-surface-subtle)]">
-                  <p className="text-sm font-semibold text-[var(--color-ink)]">Ajay Deshmukh</p>
-                  <p className="text-xs text-[var(--color-muted)] mt-0.5">
-                    Prime Realty Partners
+                  <p className="text-sm font-semibold text-[var(--color-ink)] truncate">
+                    {profile.brokerName}
                   </p>
-                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-success)] bg-[var(--color-success-soft)] px-2 py-0.5 rounded border border-[var(--color-success-border)]">
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span className="tabular-nums">MahaRERA: A52100029384</span>
-                  </div>
+                  {profile.agencyName && (
+                    <p className="text-xs text-[var(--color-ink-2)] truncate mt-0.5">
+                      {profile.agencyName}
+                    </p>
+                  )}
+                  <p className="text-xs text-[var(--color-muted)] truncate mt-0.5">
+                    {user?.email}
+                  </p>
+                  {profile.reraNumber && (
+                    <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-success)] bg-[var(--color-success-soft)] px-2 py-0.5 rounded border border-[var(--color-success-border)]">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span className="tabular-nums">RERA: {profile.reraNumber}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-1.5 text-xs space-y-0.5">
@@ -270,7 +295,7 @@ export const Header: React.FC = () => {
                     className="w-full text-left px-3 py-2 rounded-md text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] flex items-center gap-2 transition-colors"
                   >
                     <User className="w-3.5 h-3.5 text-[var(--color-muted)]" />
-                    <span>Broker Profile & Agency</span>
+                    <span>Broker Profile & Settings</span>
                   </button>
                   <button
                     type="button"
@@ -280,16 +305,23 @@ export const Header: React.FC = () => {
                     }}
                     className="w-full text-left px-3 py-2 rounded-md text-[var(--color-ink-2)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)] flex items-center gap-2 transition-colors"
                   >
-                    <Building className="w-3.5 h-3.5 text-[var(--color-muted)]" />
-                    <span>Brokerage Ledger</span>
+                    <Briefcase className="w-3.5 h-3.5 text-[var(--color-muted)]" />
+                    <span>Deals</span>
                   </button>
                 </div>
 
-                <div className="px-3.5 py-2 border-t border-[var(--color-rule)] bg-[var(--color-surface-subtle)] text-[11px] text-[var(--color-muted)] flex items-center justify-between">
-                  <span>POC Edition</span>
-                  <span className="flex items-center gap-1 text-[var(--color-success)] font-medium">
-                    <CheckCircle className="w-3 h-3" /> Active
-                  </span>
+                <div className="p-1.5 border-t border-[var(--color-rule)] bg-[var(--color-surface-subtle)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      void signOut();
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-md text-xs font-medium text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] flex items-center gap-2 transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5 shrink-0" />
+                    <span>Sign Out</span>
+                  </button>
                 </div>
               </div>
             )}

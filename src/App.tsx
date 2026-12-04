@@ -1,5 +1,7 @@
 import React from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CrmProvider, useCrm } from './context/CrmContext';
+import { AuthScreen } from './components/auth/AuthScreen';
 import { AppLayout } from './components/layout/AppLayout';
 import { DashboardPage } from './pages/DashboardPage';
 import { ClientsPage } from './pages/ClientsPage';
@@ -35,13 +37,38 @@ const PageRenderer: React.FC = () => {
   }
 };
 
-export function App() {
+const AuthGate: React.FC = () => {
+  const { user, loading, isPasswordRecovery } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh bg-[var(--color-paper)] text-[var(--color-muted)] flex items-center justify-center font-sans">
+        <div className="text-center space-y-2">
+          <div className="w-6 h-6 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-medium">Loading workspace…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || isPasswordRecovery) {
+    return <AuthScreen />;
+  }
+
   return (
-    <CrmProvider>
+    <CrmProvider key={user.id}>
       <AppLayout>
         <PageRenderer />
       </AppLayout>
     </CrmProvider>
+  );
+};
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
   );
 }
 

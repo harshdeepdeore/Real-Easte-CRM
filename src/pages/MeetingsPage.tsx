@@ -1,36 +1,48 @@
 import React, { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { formatDisplayDate, formatPhone, getClientDisplayName } from '../utils/formatters';
+import {
+  formatDisplayDate,
+  formatPhone,
+  getClientDisplayName,
+  getLocalDateIso,
+} from '../utils/formatters';
 import { buildWhatsAppUrl, getMeetingConfirmationMessage } from '../utils/whatsapp';
 import { Plus, MapPin, MessageSquare, Check, X } from 'lucide-react';
 import type { Meeting } from '../types/crm';
 
 export const MeetingsPage: React.FC = () => {
+  const { profile } = useAuth();
   const {
     meetings,
     clients,
+    addMeeting,
     updateMeetingStatus,
     setInteractionModal,
     meetingsFilter,
     setMeetingsFilter,
   } = useCrm();
 
-  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const [todayStr] = useState(() => getLocalDateIso());
   const displayedMeetings =
     meetingsFilter === 'today'
       ? meetings.filter((m) => m.date === todayStr && m.status !== 'Cancelled')
       : meetings;
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
-  const [propertyName, setPropertyName] = useState('Pride World City');
-  const [location, setLocation] = useState('Charholi / Wagholi, Pune');
+  const [selectedClientId, setSelectedClientId] = useState('');
+  const [propertyName, setPropertyName] = useState('');
+  const [location, setLocation] = useState('');
   const [date, setDate] = useState(todayStr);
   const [time, setTime] = useState('03:30 PM');
   const [type, setType] = useState<Meeting['type']>('Site Visit');
   const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const effectiveClientId = selectedClientId || clients[0]?.id || '';
+  const senderName = profile.agencyName || profile.brokerName || 'our office';
 
   const handleSendConfirmation = (meeting: Meeting) => {
     const message = getMeetingConfirmationMessage(
@@ -39,7 +51,7 @@ export const MeetingsPage: React.FC = () => {
       meeting.location,
       meeting.date,
       meeting.time,
-      'Prime Realty Partners'
+      senderName
     );
     const url = buildWhatsAppUrl(meeting.clientPhone, message);
     window.open(url, '_blank');
@@ -307,10 +319,23 @@ export const MeetingsPage: React.FC = () => {
         maxWidth="md"
       >
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const client = clients.find((c) => c.id === selectedClientId);
-            if (!client) return;
+            if (saving || !effectiveClientId) return;
+            setSaving(true);
+            await addMeeting({
+              clientId: effectiveClientId,
+              propertyName,
+              location,
+              date,
+              time,
+              type,
+              notes,
+            });
+            setSaving(false);
+            setPropertyName('');
+            setLocation('');
+            setNotes('');
             setIsAddModalOpen(false);
           }}
           className="space-y-4"
@@ -324,15 +349,19 @@ export const MeetingsPage: React.FC = () => {
             </label>
             <select
               id="meeting-client"
-              value={selectedClientId}
+              value={effectiveClientId}
               onChange={(e) => setSelectedClientId(e.target.value)}
               className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
             >
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {getClientDisplayName(c)} ({c.phone})
-                </option>
-              ))}
+              {clients.length === 0 ? (
+                <option value="">Add a client first</option>
+              ) : (
+                clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {getClientDisplayName(c)} ({c.phone})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -447,8 +476,12 @@ export const MeetingsPage: React.FC = () => {
             <Button type="button" variant="secondary" onClick={() => setIsAddModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Schedule Visit
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={saving || !effectiveClientId}
+            >
+              {saving ? 'Saving…' : 'Schedule Visit'}
             </Button>
           </div>
         </form>
