@@ -27,17 +27,43 @@ interface AuthContextValue {
   profile: BrokerProfile;
   loading: boolean;
   isPasswordRecovery: boolean;
+  authError: string | null;
   configError: string | null;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (params: SignUpParams) => Promise<AuthResult>;
+  signInWithGoogle: () => Promise<AuthResult>;
   sendPasswordReset: (email: string) => Promise<AuthResult>;
   updatePassword: (newPassword: string) => Promise<AuthResult>;
   updateProfile: (updates: Partial<BrokerProfile>) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   clearPasswordRecovery: () => void;
+  clearAuthError: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function parseUrlOAuthError(): string | null {
+  if (typeof window === 'undefined') return null;
+
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashRaw = window.location.hash.startsWith('#')
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hashParams = new URLSearchParams(hashRaw);
+
+  const errorCode = searchParams.get('error') || hashParams.get('error');
+  const errorDesc =
+    searchParams.get('error_description') || hashParams.get('error_description');
+
+  if (!errorCode && !errorDesc) return null;
+
+  if (errorCode === 'access_denied') {
+    return 'Google sign-in was cancelled. You can sign in anytime below.';
+  }
+  return errorDesc
+    ? errorDesc.replace(/\+/g, ' ')
+    : 'Unable to complete Google sign-in. Please try again.';
+}
 
 function extractProfileFromUser(user: User | null): BrokerProfile {
   const meta = (user?.user_metadata || {}) as Record<string, unknown>;
@@ -47,6 +73,8 @@ function extractProfileFromUser(user: User | null): BrokerProfile {
       ? meta.broker_name.trim()
       : typeof meta.full_name === 'string' && meta.full_name.trim()
       ? meta.full_name.trim()
+      : typeof meta.name === 'string' && meta.name.trim()
+      ? meta.name.trim()
       : emailPrefix;
 
   return {
@@ -69,9 +97,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [authError, setAuthError] = useState<string | null>(() => parseUrlOAuthError());
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return window.location.hash.includes('type=recovery');
+    return (
+      window.location.hash.includes('type=recovery') ||
+      window.location.search.includes('type=recovery')
+    );
   });
 
   const configError = isSupabaseConfigured
@@ -82,17 +114,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!supabase) return;
 
     let isMounted = true;
+    const urlErrorBeforeInit = parseUrlOAuthError();
+    const isCallbackPath = window.location.pathname === '/auth/callback';
 
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (!isMounted) return;
+
+        if (urlErrorBeforeInit) {
+          setAuthError(urlErrorBeforeInit);
+        } else if (error) {
+          setAuthError(error.message || 'Authentication callback failed. Please try again.');
+        }
+
         setSession(data.session ?? null);
         setUser(data.session?.user ?? null);
+
+        if (isCallbackPath || urlErrorBeforeInit) {
+          window.history.replaceState(null, '', '/');
+        }
+
         setLoading(false);
       })
       .catch(() => {
         if (!isMounted) return;
+        if (urlErrorBeforeInit) {
+          setAuthError(urlErrorBeforeInit);
+        } else if (isCallbackPath) {
+          setAuthError('Authentication callback could not be completed. Please try again.');
+        }
+        if (isCallbackPath || urlErrorBeforeInit) {
+          window.history.replaceState(null, '', '/');
+        }
         setSession(null);
         setUser(null);
         setLoading(false);
@@ -104,6 +158,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!isMounted) return;
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
+      } else if (event === 'SIGNED_IN') {
+        setAuthError(null);
+        if (window.location.pathname === '/auth/callback') {
+          window.history.replaceState(null, '', '/');
+        }
       } else if (event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
       }
@@ -122,6 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = async (email: string, password: string): Promise<AuthResult> => {
     if (!supabase) return { error: configError || 'Authentication is unavailable.' };
+    setAuthError(null);
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -139,6 +199,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     agencyName = '',
   }: SignUpParams): Promise<AuthResult> => {
     if (!supabase) return { error: configError || 'Authentication is unavailable.' };
+    setAuthError(null);
 
     const cleanName = brokerName.trim();
     const { data, error } = await supabase.auth.signUp({
@@ -165,6 +226,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null, requiresEmailConfirmation: true };
   };
 
+  const signInWithGoogle = async (): Promise<AuthResult> => {
+    if (!supabase) return { error: configError || 'Authentication is unavailable.' };
+    setAuthError(null);
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+
+    if (error) return { error: error.message };
+    return { error: null };
+  };
+
   const sendPasswordReset = async (email: string): Promise<AuthResult> => {
     if (!supabase) return { error: configError || 'Authentication is unavailable.' };
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -182,8 +258,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) return { error: error.message };
     setUser(data.user);
     setIsPasswordRecovery(false);
-    if (window.location.hash.includes('type=recovery')) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (
+      window.location.hash.includes('type=recovery') ||
+      window.location.search.includes('type=recovery')
+    ) {
+      window.history.replaceState(null, '', '/');
     }
     return { error: null };
   };
@@ -214,14 +293,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await supabase.auth.signOut();
     setSession(null);
     setUser(null);
+    setAuthError(null);
     setIsPasswordRecovery(false);
   };
 
   const clearPasswordRecovery = () => {
     setIsPasswordRecovery(false);
-    if (window.location.hash.includes('type=recovery')) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (
+      window.location.hash.includes('type=recovery') ||
+      window.location.search.includes('type=recovery')
+    ) {
+      window.history.replaceState(null, '', '/');
     }
+  };
+
+  const clearAuthError = () => {
+    setAuthError(null);
   };
 
   return (
@@ -232,14 +319,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         loading,
         isPasswordRecovery,
+        authError,
         configError,
         signIn,
         signUp,
+        signInWithGoogle,
         sendPasswordReset,
         updatePassword,
         updateProfile,
         signOut,
         clearPasswordRecovery,
+        clearAuthError,
       }}
     >
       {children}
