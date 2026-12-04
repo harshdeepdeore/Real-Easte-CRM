@@ -29,7 +29,7 @@ export default {
       },
       fontFamily: {
         sans: [
-          '"IBM Plex Sans"',
+          '"DM Sans"',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
@@ -37,10 +37,10 @@ export default {
           'sans-serif',
         ],
         display: [
-          '"Plus Jakarta Sans"',
-          '"IBM Plex Sans"',
+          '"DM Sans"',
           '-apple-system',
           'BlinkMacSystemFont',
+          '"Segoe UI"',
           'sans-serif',
         ],
       },

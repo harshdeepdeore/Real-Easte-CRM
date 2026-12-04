@@ -30,7 +30,7 @@ export const RevenueDealsSection: React.FC = () => {
   };
 
   return (
-    <div className="bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] p-4 sm:p-5 space-y-4">
+    <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] p-4 sm:p-5 space-y-4">
       {/* Header & Compact Period Selector */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center justify-between gap-3">
@@ -151,12 +151,6 @@ export const RevenueDealsSection: React.FC = () => {
       <div className="h-32 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={revenueStats.trendData} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
-            <defs>
-              <linearGradient id="brokerageGradSubtle" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#4338ca" stopOpacity={0.14} />
-                <stop offset="95%" stopColor="#4338ca" stopOpacity={0.0} />
-              </linearGradient>
-            </defs>
             <XAxis
               dataKey="period"
               stroke="#64748b"
@@ -175,7 +169,7 @@ export const RevenueDealsSection: React.FC = () => {
               content={({ active, payload, label }) => {
                 if (active && payload && payload.length) {
                   return (
-                    <div className="bg-[var(--color-ink)] text-[var(--color-surface)] px-2.5 py-2 rounded-lg text-xs space-y-0.5 shadow-sm">
+                    <div className="bg-[var(--color-ink)] text-[var(--color-surface)] px-2.5 py-2 rounded-md text-xs space-y-0.5 shadow-sm">
                       <p className="font-medium opacity-80">{label}</p>
                       <p className="font-semibold tabular-nums">
                         ₹{payload[0].value} Lakhs
@@ -192,10 +186,10 @@ export const RevenueDealsSection: React.FC = () => {
             <Area
               type="monotone"
               dataKey="brokerage"
-              stroke="#4338ca"
+              stroke="#2f5888"
               strokeWidth={1.75}
-              fillOpacity={1}
-              fill="url(#brokerageGradSubtle)"
+              fillOpacity={0.08}
+              fill="#2f5888"
             />
           </AreaChart>
         </ResponsiveContainer>

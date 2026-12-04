@@ -405,7 +405,7 @@ const ClientProfileContent: React.FC<{
   return (
     <div className="space-y-5">
       {/* Prominent Contact Summary & Status */}
-      <div className="p-4 rounded-xl bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] space-y-3.5">
+      <div className="p-4 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -494,7 +494,7 @@ const ClientProfileContent: React.FC<{
 
       {/* Property Requirements & Notes */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-3.5 rounded-xl border border-[var(--color-rule)] bg-[var(--color-surface)] space-y-2">
+        <div className="p-3.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
             Property Requirement
           </h3>
@@ -516,7 +516,7 @@ const ClientProfileContent: React.FC<{
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl border border-[var(--color-rule)] bg-[var(--color-surface)] space-y-2">
+        <div className="p-3.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
             Budget & Follow-up
           </h3>
@@ -541,7 +541,7 @@ const ClientProfileContent: React.FC<{
       </div>
 
       {/* Notes */}
-      <div className="p-3.5 rounded-xl border border-[var(--color-rule)] bg-[var(--color-surface)] space-y-1.5">
+      <div className="p-3.5 rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] space-y-1.5">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
             Notes
@@ -569,7 +569,7 @@ const ClientProfileContent: React.FC<{
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
             Open Follow-ups ({pendingFollowUps.length})
           </h3>
-          <div className="divide-y divide-[var(--color-rule)] rounded-xl border border-[var(--color-rule)] bg-[var(--color-surface)] overflow-hidden">
+          <div className="divide-y divide-[var(--color-rule)] rounded-lg border border-[var(--color-rule)] bg-[var(--color-surface)] overflow-hidden">
             {pendingFollowUps.map((fu) => (
               <div
                 key={fu.id}

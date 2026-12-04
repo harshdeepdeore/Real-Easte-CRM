@@ -10,7 +10,7 @@ export const DashboardSkeleton: React.FC = () => {
         {[0, 1, 2].map((idx) => (
           <div
             key={idx}
-            className="h-[88px] rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-rule)] p-4 flex flex-col justify-between animate-pulse"
+            className="h-[88px] rounded-lg bg-[var(--color-surface)] border border-[var(--color-rule)] p-4 flex flex-col justify-between animate-pulse"
           >
             <div className="h-3 w-28 rounded bg-[var(--color-surface-muted)]" />
             <div className="h-6 w-12 rounded bg-[var(--color-surface-muted)]" />
@@ -20,16 +20,16 @@ export const DashboardSkeleton: React.FC = () => {
 
       {/* Main grid skeleton */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-rule)] p-5 space-y-4 animate-pulse">
+        <div className="xl:col-span-8 rounded-lg bg-[var(--color-surface)] border border-[var(--color-rule)] p-5 space-y-4 animate-pulse">
           <div className="h-4 w-44 rounded bg-[var(--color-surface-muted)]" />
           {[0, 1, 2, 3, 4].map((row) => (
-            <div key={row} className="h-12 rounded-lg bg-[var(--color-surface-subtle)]" />
+            <div key={row} className="h-12 rounded-md bg-[var(--color-surface-subtle)]" />
           ))}
         </div>
 
         <div className="xl:col-span-4 space-y-6">
-          <div className="h-64 rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-rule)] p-5 animate-pulse" />
-          <div className="h-56 rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-rule)] p-5 animate-pulse" />
+          <div className="h-64 rounded-lg bg-[var(--color-surface)] border border-[var(--color-rule)] p-5 animate-pulse" />
+          <div className="h-56 rounded-lg bg-[var(--color-surface)] border border-[var(--color-rule)] p-5 animate-pulse" />
         </div>
       </div>
     </div>
@@ -50,7 +50,7 @@ export const SectionErrorState: React.FC<SectionErrorStateProps> = ({
   return (
     <div
       role="alert"
-      className="rounded-[10px] bg-[var(--color-surface)] border border-[var(--color-danger-border)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      className="rounded-lg bg-[var(--color-surface)] border border-[var(--color-danger-border)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
       <div className="flex items-start gap-3">
         <div className="w-8 h-8 rounded-lg bg-[var(--color-danger-soft)] text-[var(--color-danger)] flex items-center justify-center shrink-0">

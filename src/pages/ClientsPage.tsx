@@ -63,7 +63,7 @@ export const ClientsPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Top Toolbar: Search, Interest Filter, Add Client */}
-      <div className="bg-[var(--color-surface)] p-4 rounded-[10px] border border-[var(--color-rule)] space-y-3">
+      <div className="bg-[var(--color-surface)] p-4 rounded-lg border border-[var(--color-rule)] space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-[var(--color-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -123,7 +123,7 @@ export const ClientsPage: React.FC = () => {
 
       {/* Empty State */}
       {filteredClients.length === 0 ? (
-        <div className="bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] px-6 py-12 text-center space-y-3">
+        <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] px-6 py-12 text-center space-y-3">
           <p className="text-sm font-semibold text-[var(--color-ink)]">
             No matching clients found
           </p>
@@ -153,7 +153,7 @@ export const ClientsPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] overflow-hidden">
+        <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] overflow-hidden">
           {/* Desktop Table (>= lg): Strictly Name, Phone, Interest, Requirement, Location, Next Follow-up, Actions */}
           <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">

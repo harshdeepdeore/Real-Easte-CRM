@@ -48,7 +48,7 @@ export const RecentActivitySection: React.FC = () => {
   };
 
   return (
-    <div className="bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] overflow-hidden">
+    <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] overflow-hidden">
       {/* Header */}
       <div className="px-4 sm:px-5 py-3 border-b border-[var(--color-rule)] flex items-center justify-between gap-2">
         <h2 className="font-display text-sm font-semibold text-[var(--color-ink)] tracking-tight">

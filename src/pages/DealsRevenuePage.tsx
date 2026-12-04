@@ -5,15 +5,7 @@ import { Modal } from '../components/ui/Modal';
 import { DealStatusBadge, PaymentStatusBadge } from '../components/ui/Badge';
 import { formatINR, formatDisplayDate, getClientDisplayName } from '../utils/formatters';
 import type { DealStatus, BrokeragePaymentStatus, PeriodFilter } from '../types/crm';
-import {
-  IndianRupee,
-  Plus,
-  Building,
-  CheckCircle2,
-  Clock,
-  Layers,
-  Calendar,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 export const DealsRevenuePage: React.FC = () => {
   const {
@@ -27,6 +19,7 @@ export const DealsRevenuePage: React.FC = () => {
 
   const [isAddDealModalOpen, setIsAddDealModalOpen] = useState(false);
   const [dealStatusFilter, setDealStatusFilter] = useState<'All' | DealStatus>('All');
+  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
 
   // New Deal Form State
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
@@ -34,11 +27,11 @@ export const DealsRevenuePage: React.FC = () => {
   const [unitDetails, setUnitDetails] = useState('Tower C, Flat 1403 (3 BHK)');
   const [developer, setDeveloper] = useState('Godrej Properties');
   const [unitsSold, setUnitsSold] = useState<number>(1);
-  const [propertyPriceLakhs, setPropertyPriceLakhs] = useState<number>(125); // ₹1.25 Cr
-  const [brokeragePercent, setBrokeragePercent] = useState<number>(2.0); // 2%
+  const [propertyPriceLakhs, setPropertyPriceLakhs] = useState<number>(125);
+  const [brokeragePercent, setBrokeragePercent] = useState<number>(2.0);
   const [brokerageReceivedLakhs, setBrokerageReceivedLakhs] = useState<number>(1.5);
   const [dealStatus, setDealStatus] = useState<DealStatus>('Closed');
-  const [dealDate, setDealDate] = useState(new Date().toISOString().split('T')[0]);
+  const [dealDate, setDealDate] = useState(todayStr);
 
   // Derived financial computations for the form
   const propertyTransactionValue = propertyPriceLakhs * 100000;
@@ -60,7 +53,7 @@ export const DealsRevenuePage: React.FC = () => {
 
     addDeal({
       clientId: client.id,
-      clientName: client.name,
+      clientName: getClientDisplayName(client),
       propertyName,
       unitDetails,
       unitsSold,
@@ -87,25 +80,50 @@ export const DealsRevenuePage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200/90 shadow-subtle">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <IndianRupee className="w-5 h-5" />
+      {/* Period, Status Filter & Primary Action */}
+      <div className="bg-[var(--color-surface)] p-4 rounded-lg border border-[var(--color-rule)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center bg-[var(--color-surface-subtle)] p-0.5 rounded-md border border-[var(--color-rule)]">
+            {(['week', 'month', 'year', 'custom'] as PeriodFilter[]).map((period) => (
+              <button
+                key={period}
+                type="button"
+                onClick={() => setPeriodFilter(period)}
+                className={`text-xs px-2.5 py-1 rounded transition-colors whitespace-nowrap ${
+                  periodFilter === period
+                    ? 'bg-[var(--color-surface)] text-[var(--color-ink)] font-semibold shadow-[var(--shadow-whisper)]'
+                    : 'text-[var(--color-muted)] hover:text-[var(--color-ink)] font-medium'
+                }`}
+              >
+                {period === 'week' && 'Week'}
+                {period === 'month' && 'Month'}
+                {period === 'year' && 'Year'}
+                {period === 'custom' && 'Custom'}
+              </button>
+            ))}
           </div>
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Deals & Brokerage Revenue Ledger
-            </h2>
-            <p className="text-xs text-slate-500">
-              Transparently track agreed brokerage, receivables, remaining balances, and property GMV
-            </p>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['All', 'Closed', 'In Progress', 'Cancelled'] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setDealStatusFilter(status)}
+                className={`text-xs px-2.5 py-1 rounded-md transition-colors whitespace-nowrap border ${
+                  dealStatusFilter === status
+                    ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent-border)] font-semibold'
+                    : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-2)] border-transparent hover:bg-[var(--color-surface-muted)] font-medium'
+                }`}
+              >
+                {status}
+              </button>
+            ))}
           </div>
         </div>
 
         <Button
           variant="primary"
-          size="sm"
+          size="md"
           leftIcon={<Plus className="w-4 h-4" />}
           onClick={() => setIsAddDealModalOpen(true)}
         >
@@ -113,167 +131,116 @@ export const DealsRevenuePage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Period Filter Toolbar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
-            <Calendar className="w-3.5 h-3.5" /> Date Window:
-          </span>
-          {(['week', 'month', 'year', 'custom'] as PeriodFilter[]).map((period) => (
-            <button
-              key={period}
-              type="button"
-              onClick={() => setPeriodFilter(period)}
-              className={`text-xs px-3 py-1.5 rounded-lg transition-colors font-medium ${
-                periodFilter === period
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-              }`}
-            >
-              {period === 'week' && 'This Week'}
-              {period === 'month' && 'This Month'}
-              {period === 'year' && 'This Year'}
-              {period === 'custom' && 'Custom'}
-            </button>
-          ))}
-        </div>
-
-        {/* Status Filter */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-semibold text-slate-500 mr-1">Deal Status:</span>
-          {(['All', 'Closed', 'In Progress', 'Cancelled'] as const).map((status) => (
-            <button
-              key={status}
-              type="button"
-              onClick={() => setDealStatusFilter(status)}
-              className={`text-xs px-2.5 py-1 rounded-md transition-colors ${
-                dealStatusFilter === status
-                  ? 'bg-slate-900 text-white font-medium'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {status}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Financial Metrics Cards (Strict separation between GMV and Broker Commission) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/30">
-          <div className="flex items-center justify-between text-xs text-emerald-800 font-medium">
-            <span>Brokerage Received</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-2xl font-bold text-emerald-700 mt-1">
+      {/* Single Hairline-Divided Summary Strip */}
+      <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--color-rule)]">
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)] flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)] shrink-0" />
+            <span>Brokerage received</span>
+          </p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
             {formatINR(revenueStats.brokerageEarned, true)}
           </p>
-          <p className="text-[11px] text-emerald-600">Net commission collected</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/30">
-          <div className="flex items-center justify-between text-xs text-amber-800 font-medium">
-            <span>Pending Brokerage Balance</span>
-            <Clock className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className="text-2xl font-bold text-amber-700 mt-1">
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)] flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-warn)] shrink-0" />
+            <span>Pending balance</span>
+          </p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
             {formatINR(revenueStats.pendingBrokerage, true)}
           </p>
-          <p className="text-[11px] text-amber-600">Uncollected commission receivable</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/30">
-          <div className="flex items-center justify-between text-xs text-indigo-800 font-medium">
-            <span>Closed Deals & Units</span>
-            <Layers className="w-4 h-4 text-indigo-600" />
-          </div>
-          <p className="text-2xl font-bold text-indigo-700 mt-1">
-            {revenueStats.dealsClosed} Deals ({revenueStats.unitsSold} units)
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)]">Closed deals</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
+            {revenueStats.dealsClosed}{' '}
+            <span className="text-xs font-normal text-[var(--color-muted)]">
+              ({revenueStats.unitsSold} units)
+            </span>
           </p>
-          <p className="text-[11px] text-indigo-600">Units sold in filtered period</p>
         </div>
 
-        <div className="p-4 rounded-xl border border-slate-300 bg-slate-50/70">
-          <div className="flex items-center justify-between text-xs text-slate-700 font-medium">
-            <span>Property Sales Value (GMV)</span>
-            <Building className="w-4 h-4 text-slate-500" />
-          </div>
-          <p className="text-2xl font-bold text-slate-900 mt-1">
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)]">Property sales value (GMV)</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums tracking-tight">
             {formatINR(revenueStats.totalTransactionValue, true)}
           </p>
-          <p className="text-[11px] text-slate-500">Gross property sale consideration</p>
         </div>
       </div>
 
       {/* Deals Ledger Table */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-subtle overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <h3 className="text-sm font-semibold text-slate-900">
+      <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[var(--color-rule)] flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-[var(--color-ink)]">
             Transaction Ledger ({filteredDeals.length})
-          </h3>
-          <span className="text-xs text-slate-400">
-            All records derived from verified builder registrations
-          </span>
+          </h2>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">Deal # & Date</th>
-                <th className="py-3 px-4">Client & Property</th>
-                <th className="py-3 px-4">Units</th>
-                <th className="py-3 px-4">Property Price (GMV)</th>
-                <th className="py-3 px-4">Comm. %</th>
-                <th className="py-3 px-4">Agreed Brokerage</th>
-                <th className="py-3 px-4">Received</th>
-                <th className="py-3 px-4">Remaining Balance</th>
-                <th className="py-3 px-4">Deal Status</th>
-                <th className="py-3 px-4">Payment</th>
+              <tr className="bg-[var(--color-surface-subtle)] border-b border-[var(--color-rule)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <th className="py-2.5 pl-5 pr-3">Deal & Date</th>
+                <th className="py-2.5 px-3">Client & Property</th>
+                <th className="py-2.5 px-3">Units</th>
+                <th className="py-2.5 px-3">Sales Value</th>
+                <th className="py-2.5 px-3">Rate</th>
+                <th className="py-2.5 px-3">Agreed</th>
+                <th className="py-2.5 px-3">Received</th>
+                <th className="py-2.5 px-3">Balance</th>
+                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 pl-3 pr-5">Payment</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--color-rule)]">
               {filteredDeals.map((deal) => (
-                <tr key={deal.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3.5 px-4">
-                    <span className="font-mono font-semibold text-slate-900">{deal.dealNumber}</span>
-                    <p className="text-[11px] text-slate-400">{formatDisplayDate(deal.dealDate)}</p>
+                <tr key={deal.id} className="hover:bg-[var(--color-surface-subtle)]/70 transition-colors">
+                  <td className="py-3 pl-5 pr-3 tabular-nums whitespace-nowrap">
+                    <span className="font-semibold text-[var(--color-ink)]">{deal.dealNumber}</span>
+                    <p className="text-[11px] text-[var(--color-muted)]">
+                      {formatDisplayDate(deal.dealDate)}
+                    </p>
                   </td>
 
-                  <td className="py-3.5 px-4">
-                    <p className="font-semibold text-slate-900">{deal.clientName}</p>
-                    <p className="text-[11px] text-slate-500">{deal.propertyName} • {deal.unitDetails}</p>
+                  <td className="py-3 px-3">
+                    <p className="font-semibold text-[var(--color-ink)]">{deal.clientName}</p>
+                    <p className="text-[11px] text-[var(--color-muted)]">
+                      {deal.propertyName} · {deal.unitDetails}
+                    </p>
                   </td>
 
-                  <td className="py-3.5 px-4 font-semibold text-slate-800">
+                  <td className="py-3 px-3 font-medium text-[var(--color-ink)] tabular-nums">
                     {deal.unitsSold || 1}
                   </td>
 
-                  <td className="py-3.5 px-4 font-semibold text-slate-900">
+                  <td className="py-3 px-3 font-medium text-[var(--color-ink)] tabular-nums whitespace-nowrap">
                     {formatINR(deal.propertyTransactionValue, true)}
                   </td>
 
-                  <td className="py-3.5 px-4 text-slate-600 font-medium">
+                  <td className="py-3 px-3 text-[var(--color-muted)] tabular-nums">
                     {deal.brokeragePercentage}%
                   </td>
 
-                  <td className="py-3.5 px-4 font-bold text-slate-900">
+                  <td className="py-3 px-3 font-semibold text-[var(--color-ink)] tabular-nums whitespace-nowrap">
                     {formatINR(deal.agreedBrokerage)}
                   </td>
 
-                  <td className="py-3.5 px-4 font-semibold text-emerald-700">
+                  <td className="py-3 px-3 font-medium text-[var(--color-success)] tabular-nums whitespace-nowrap">
                     {formatINR(deal.brokerageReceived)}
                   </td>
 
-                  <td className="py-3.5 px-4 font-semibold text-amber-700">
+                  <td className="py-3 px-3 font-medium text-[var(--color-warn)] tabular-nums whitespace-nowrap">
                     {formatINR(deal.remainingBalance)}
                   </td>
 
-                  <td className="py-3.5 px-4">
+                  <td className="py-3 px-3">
                     <DealStatusBadge status={deal.dealStatus} size="sm" />
                   </td>
 
-                  <td className="py-3.5 px-4">
+                  <td className="py-3 pl-3 pr-5">
                     <PaymentStatusBadge status={deal.paymentStatus} size="sm" />
                   </td>
                 </tr>
@@ -287,20 +254,24 @@ export const DealsRevenuePage: React.FC = () => {
       <Modal
         isOpen={isAddDealModalOpen}
         onClose={() => setIsAddDealModalOpen(false)}
-        title="Record New Property Deal"
-        subtitle="Log a closed or in-progress deal with auto-calculated brokerage metrics"
-        maxWidth="xl"
+        title="Record New Deal"
+        subtitle="Log deal value and brokerage receivable"
+        maxWidth="lg"
       >
         <form onSubmit={handleCreateDeal} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="deal-client"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Client
               </label>
               <select
+                id="deal-client"
                 value={selectedClientId}
                 onChange={(e) => setSelectedClientId(e.target.value)}
-                className="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               >
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -311,134 +282,164 @@ export const DealsRevenuePage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="deal-developer"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Developer / Builder
               </label>
               <input
+                id="deal-developer"
                 type="text"
                 required
                 value={developer}
                 onChange={(e) => setDeveloper(e.target.value)}
                 placeholder="e.g. Godrej Properties"
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Project / Property Name
+              <label
+                htmlFor="deal-property"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
+                Project / Property
               </label>
               <input
+                id="deal-property"
                 type="text"
                 required
                 value={propertyName}
                 onChange={(e) => setPropertyName(e.target.value)}
                 placeholder="e.g. Godrej Hillside"
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                Unit / Flat Details
+              <label
+                htmlFor="deal-unit"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
+                Unit Details
               </label>
               <input
+                id="deal-unit"
                 type="text"
                 required
                 value={unitDetails}
                 onChange={(e) => setUnitDetails(e.target.value)}
                 placeholder="e.g. Tower B, Flat 1204 (3 BHK)"
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               />
             </div>
           </div>
 
-          {/* Pricing & Brokerage Auto-Calculations */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] rounded-lg">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="deal-units"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Units Sold
               </label>
               <input
+                id="deal-units"
                 type="number"
                 min="1"
                 value={unitsSold}
                 onChange={(e) => setUnitsSold(Number(e.target.value))}
-                className="w-full text-sm rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Property Price (₹ Lakhs)
+              <label
+                htmlFor="deal-price"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
+                Price (₹ Lakhs)
               </label>
               <input
+                id="deal-price"
                 type="number"
                 step="5"
                 min="10"
                 value={propertyPriceLakhs}
                 onChange={(e) => setPropertyPriceLakhs(Number(e.target.value))}
-                className="w-full text-sm rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="deal-rate"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Brokerage %
               </label>
               <input
+                id="deal-rate"
                 type="number"
                 step="0.25"
                 min="0.5"
                 max="10"
                 value={brokeragePercent}
                 onChange={(e) => setBrokeragePercent(Number(e.target.value))}
-                className="w-full text-sm rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Received (₹ Lakhs)
+              <label
+                htmlFor="deal-received"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
+                Received (₹ L)
               </label>
               <input
+                id="deal-received"
                 type="number"
                 step="0.25"
                 min="0"
                 value={brokerageReceivedLakhs}
                 onChange={(e) => setBrokerageReceivedLakhs(Number(e.target.value))}
-                className="w-full text-sm rounded-lg border border-slate-300 px-2.5 py-1.5 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-2.5 text-[var(--color-ink)] tabular-nums"
               />
             </div>
           </div>
 
-          {/* Live Calculated Output Strip */}
-          <div className="grid grid-cols-3 gap-2 p-3 bg-indigo-50/50 border border-indigo-200 rounded-lg text-xs">
+          <div className="grid grid-cols-3 gap-2 p-3 bg-[var(--color-accent-soft)] border border-[var(--color-accent-border)] rounded-md text-xs tabular-nums">
             <div>
-              <span className="text-slate-500">Agreed Brokerage:</span>
-              <p className="font-bold text-slate-900">{formatINR(agreedBrokerage)}</p>
+              <span className="text-[var(--color-muted)]">Agreed:</span>
+              <p className="font-semibold text-[var(--color-ink)]">{formatINR(agreedBrokerage)}</p>
             </div>
             <div>
-              <span className="text-slate-500">Amount Received:</span>
-              <p className="font-bold text-emerald-700">{formatINR(brokerageReceived)}</p>
+              <span className="text-[var(--color-muted)]">Received:</span>
+              <p className="font-semibold text-[var(--color-success)]">{formatINR(brokerageReceived)}</p>
             </div>
             <div>
-              <span className="text-slate-500">Remaining Balance:</span>
-              <p className="font-bold text-amber-700">{formatINR(remainingBalance)}</p>
+              <span className="text-[var(--color-muted)]">Balance:</span>
+              <p className="font-semibold text-[var(--color-warn)]">{formatINR(remainingBalance)}</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="deal-status"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Deal Status
               </label>
               <select
+                id="deal-status"
                 value={dealStatus}
                 onChange={(e) => setDealStatus(e.target.value as DealStatus)}
-                className="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
               >
                 <option value="Closed">Closed</option>
                 <option value="In Progress">In Progress</option>
@@ -447,21 +448,25 @@ export const DealsRevenuePage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="deal-date"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Deal Date
               </label>
               <input
+                id="deal-date"
                 type="date"
                 required
                 value={dealDate}
                 onChange={(e) => setDealDate(e.target.value)}
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)] tabular-nums"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button variant="secondary" onClick={() => setIsAddDealModalOpen(false)}>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--color-rule)]">
+            <Button type="button" variant="secondary" onClick={() => setIsAddDealModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary">

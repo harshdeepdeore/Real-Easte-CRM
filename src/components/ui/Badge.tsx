@@ -30,7 +30,7 @@ export const Badge: React.FC<BadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full whitespace-nowrap transition-colors duration-150 ${sizeClasses} ${variantClasses} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-[5px] whitespace-nowrap transition-colors duration-150 ${sizeClasses} ${variantClasses} ${className}`}
     >
       {children}
     </span>

@@ -140,7 +140,7 @@ export const DailyPrioritySection: React.FC = () => {
   };
 
   return (
-    <div className="bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] overflow-hidden">
+    <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] overflow-hidden">
       {/* Section Header */}
       <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--color-rule)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -148,11 +148,11 @@ export const DailyPrioritySection: React.FC = () => {
             Needs Your Attention
           </h2>
           {overdueCount > 0 ? (
-            <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)] tabular-nums whitespace-nowrap">
+            <span className="px-2 py-0.5 rounded-[5px] text-xs font-medium bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-border)] tabular-nums whitespace-nowrap">
               {overdueCount} overdue
             </span>
           ) : (
-            <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--color-surface-subtle)] text-[var(--color-muted)] border border-[var(--color-rule)] tabular-nums whitespace-nowrap">
+            <span className="px-2 py-0.5 rounded-[5px] text-xs font-medium bg-[var(--color-surface-subtle)] text-[var(--color-muted)] border border-[var(--color-rule)] tabular-nums whitespace-nowrap">
               {attentionItems.length}
             </span>
           )}

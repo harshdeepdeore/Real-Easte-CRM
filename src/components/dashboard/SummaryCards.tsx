@@ -62,7 +62,7 @@ export const SummaryCards: React.FC = () => {
             key={item.id}
             type="button"
             onClick={item.onClick}
-            className={`group w-full text-left px-4 py-3.5 rounded-[10px] bg-[var(--color-surface)] border transition-[background-color,border-color,transform] duration-150 ease-out active:translate-y-[1px] flex flex-col justify-between gap-2.5 ${
+            className={`group w-full text-left px-4 py-3.5 rounded-lg bg-[var(--color-surface)] border transition-[background-color,border-color,transform] duration-150 ease-out active:translate-y-[1px] flex flex-col justify-between gap-2.5 ${
               item.isUrgent
                 ? 'border-[var(--color-danger-border)] hover:bg-[var(--color-danger-soft)]/35'
                 : 'border-[var(--color-rule)] hover:border-[var(--color-rule-strong)] hover:bg-[var(--color-surface-subtle)]/50'

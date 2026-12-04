@@ -71,7 +71,7 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`modal-headline-${modalId}`}
-        className={`relative w-full ${maxWidthClasses} bg-[var(--color-surface)] rounded-t-xl sm:rounded-xl shadow-[var(--shadow-popover)] border border-[var(--color-rule)] overflow-hidden sm:my-6 z-10`}
+        className={`relative w-full ${maxWidthClasses} bg-[var(--color-surface)] rounded-t-lg sm:rounded-lg shadow-[var(--shadow-popover)] border border-[var(--color-rule)] overflow-hidden sm:my-6 z-10`}
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--color-rule)] flex items-start justify-between gap-3 bg-[var(--color-surface)]">

@@ -47,35 +47,35 @@ export const FollowUpsSection: React.FC = () => {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 shadow-subtle p-5">
+    <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] shadow-subtle p-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-[var(--color-rule)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-md bg-[var(--color-warn-soft)] text-[var(--color-warn)] flex items-center justify-center shrink-0">
             <Clock className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 tracking-tight flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-[var(--color-ink)] tracking-tight flex items-center gap-2">
               Actionable Follow-ups
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+              <span className="text-xs px-2 py-0.5 rounded-[5px] bg-[var(--color-surface-subtle)] text-[var(--color-ink-2)] font-semibold tabular-nums">
                 {allFollowUps.length} pending
               </span>
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--color-muted)]">
               Track overdue client touchpoints and calls scheduled for today
             </p>
           </div>
         </div>
 
         {/* Tab Filters */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs self-start sm:self-auto">
+        <div className="flex items-center gap-1 bg-[var(--color-surface-subtle)] p-1 rounded-md text-xs self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className={`px-2.5 py-1 rounded-md transition-colors font-medium ${
+            className={`px-2.5 py-1 rounded transition-colors font-medium ${
               activeTab === 'all'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-sm'
+                : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
             }`}
           >
             All ({allFollowUps.length})
@@ -83,10 +83,10 @@ export const FollowUpsSection: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('overdue')}
-            className={`px-2.5 py-1 rounded-md transition-colors font-medium ${
+            className={`px-2.5 py-1 rounded transition-colors font-medium ${
               activeTab === 'overdue'
-                ? 'bg-rose-50 text-rose-700 font-semibold shadow-sm'
-                : 'text-rose-600 hover:text-rose-800'
+                ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] font-semibold shadow-sm'
+                : 'text-[var(--color-danger)] hover:opacity-80'
             }`}
           >
             Overdue ({overdueFollowUps.length})
@@ -94,10 +94,10 @@ export const FollowUpsSection: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('today')}
-            className={`px-2.5 py-1 rounded-md transition-colors font-medium ${
+            className={`px-2.5 py-1 rounded transition-colors font-medium ${
               activeTab === 'today'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-sm'
+                : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
             }`}
           >
             Today ({todayFollowUps.length})
@@ -107,7 +107,7 @@ export const FollowUpsSection: React.FC = () => {
 
       {/* List */}
       {displayedFollowUps.length === 0 ? (
-        <div className="py-8 text-center text-slate-400 text-xs">
+        <div className="py-8 text-center text-[var(--color-muted)] text-xs">
           No follow-ups in this category. You're completely up to date!
         </div>
       ) : (
@@ -120,33 +120,33 @@ export const FollowUpsSection: React.FC = () => {
                 key={fu.id}
                 className={`p-3 rounded-lg border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                   isOverdue
-                    ? 'border-rose-200 bg-rose-50/20 hover:bg-rose-50/40'
-                    : 'border-slate-200/80 bg-white hover:bg-slate-50/70'
+                    ? 'border-[var(--color-danger-rule)] bg-[var(--color-danger-soft)]'
+                    : 'border-[var(--color-rule)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-subtle)]'
                 }`}
               >
                 <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold text-slate-900">
+                    <span className="text-sm font-semibold text-[var(--color-ink)]">
                       {fu.clientName}
                     </span>
-                    <span className="text-xs text-slate-500 font-mono">
+                    <span className="text-xs text-[var(--color-muted)] tabular-nums">
                       {fu.clientPhone}
                     </span>
                     {isOverdue ? (
-                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold flex items-center gap-1">
+                      <span className="text-[11px] px-2 py-0.5 rounded-[5px] bg-[var(--color-danger-soft)] text-[var(--color-danger)] border border-[var(--color-danger-rule)] font-semibold flex items-center gap-1">
                         <AlertCircle className="w-3 h-3" /> Overdue ({formatDisplayDate(fu.scheduledDate)})
                       </span>
                     ) : (
-                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">
+                      <span className="text-[11px] px-2 py-0.5 rounded-[5px] bg-[var(--color-warn-soft)] text-[var(--color-warn)] font-medium">
                         Today at {fu.dueTime}
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs text-slate-700 font-medium">
+                  <p className="text-xs text-[var(--color-ink-2)] font-medium">
                     {fu.note}
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[var(--color-muted)]">
                     Requirement: {fu.propertyRequirement}
                   </p>
                 </div>
@@ -157,7 +157,7 @@ export const FollowUpsSection: React.FC = () => {
                     type="button"
                     onClick={() => handleCall(fu.clientId)}
                     title="Quick Call"
-                    className="p-1.5 rounded-lg border border-slate-200 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 transition-colors"
+                    className="p-1.5 rounded-md border border-[var(--color-rule)] text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] transition-colors"
                   >
                     <Phone className="w-3.5 h-3.5" />
                   </button>
@@ -166,7 +166,7 @@ export const FollowUpsSection: React.FC = () => {
                     type="button"
                     onClick={() => handleWhatsApp(fu.clientId)}
                     title="Send WhatsApp Follow-up"
-                    className="p-1.5 rounded-lg border border-slate-200 text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 transition-colors"
+                    className="p-1.5 rounded-md border border-[var(--color-rule)] text-[var(--color-success)] hover:bg-[var(--color-success-soft)] transition-colors"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                   </button>
@@ -175,7 +175,7 @@ export const FollowUpsSection: React.FC = () => {
                     variant="secondary"
                     size="sm"
                     onClick={() => markFollowUpCompleted(fu.id)}
-                    leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                    leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-success)]" />}
                     className="text-xs"
                   >
                     Done
@@ -188,11 +188,11 @@ export const FollowUpsSection: React.FC = () => {
       )}
 
       {/* Footer link to dedicated FollowUpsPage */}
-      <div className="mt-3 pt-3 border-t border-slate-100 flex justify-end">
+      <div className="mt-3 pt-3 border-t border-[var(--color-rule)] flex justify-end">
         <button
           type="button"
           onClick={() => setActivePage('follow-ups')}
-          className="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
+          className="text-xs text-[var(--color-accent)] hover:underline font-medium flex items-center gap-1"
         >
           <span>View full follow-ups calendar</span>
           <ArrowRight className="w-3 h-3" />

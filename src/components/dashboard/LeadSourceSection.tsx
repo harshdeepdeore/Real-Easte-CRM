@@ -9,18 +9,18 @@ export const LeadSourceSection: React.FC = () => {
   const activeSources = leadSourceStats.filter((item) => item.count > 0);
 
   const barShadeMap: Record<string, string> = {
-    MagicBricks: 'bg-indigo-600',
-    'Meta Ads': 'bg-indigo-400',
-    Referral: 'bg-emerald-600',
-    '99acres': 'bg-sky-600',
-    'Housing.com': 'bg-amber-500',
-    'Walk-in': 'bg-slate-600',
-    Website: 'bg-slate-400',
-    Other: 'bg-slate-300',
+    MagicBricks: 'bg-[#2f5888]',
+    'Meta Ads': 'bg-[#4b729e]',
+    Referral: 'bg-[#698db4]',
+    '99acres': 'bg-[#475569]',
+    'Housing.com': 'bg-[#64748b]',
+    'Walk-in': 'bg-[#94a3b8]',
+    Website: 'bg-[#cbd5e1]',
+    Other: 'bg-[#e2e8f0]',
   };
 
   return (
-    <div className="h-full bg-[var(--color-surface)] rounded-[10px] border border-[var(--color-rule)] p-4 sm:p-5 space-y-4 flex flex-col justify-between">
+    <div className="h-full bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] p-4 sm:p-5 space-y-4 flex flex-col justify-between">
       <div className="space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between gap-3">

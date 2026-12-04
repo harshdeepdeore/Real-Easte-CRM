@@ -181,7 +181,7 @@ export const AddClientModal: React.FC = () => {
     >
       {savedClient ? (
         <div className="py-4 space-y-5">
-          <div className="p-4 rounded-xl bg-[var(--color-success-soft)] border border-[var(--color-success-border)] flex items-start gap-3">
+          <div className="p-4 rounded-lg bg-[var(--color-success-soft)] border border-[var(--color-success-border)] flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 text-[var(--color-success)] shrink-0 mt-0.5" />
             <div className="space-y-1 min-w-0">
               <p className="text-sm font-semibold text-[var(--color-ink)]">

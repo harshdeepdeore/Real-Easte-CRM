@@ -2,133 +2,114 @@ import React from 'react';
 import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
 import { formatINR } from '../utils/formatters';
-import { Share2, Sparkles, TrendingUp, Info } from 'lucide-react';
+import { Sparkles, Info } from 'lucide-react';
 
 export const LeadSourcesPage: React.FC = () => {
   const { leadSourceStats, simulateMockLeadInflux } = useCrm();
 
+  const totalInquiries = leadSourceStats.reduce((sum, s) => sum + s.count, 0);
+  const activeChannels = leadSourceStats.filter((s) => s.count > 0).length;
+  const totalClosed = leadSourceStats.reduce((sum, s) => sum + s.closedDeals, 0);
+  const totalBrokerage = leadSourceStats.reduce((sum, s) => sum + s.totalBrokerage, 0);
+
   return (
     <div className="space-y-5">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200/90 shadow-subtle">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <Share2 className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Lead Source & Portal Analytics
-            </h2>
-            <p className="text-xs text-slate-500">
-              Acquisition channels, lead conversion rates, and brokerage yield per portal
-            </p>
-          </div>
-        </div>
+      {/* Compact Header Bar */}
+      <div className="bg-[var(--color-surface)] p-4 rounded-lg border border-[var(--color-rule)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-xs text-[var(--color-muted)]">
+          Acquisition volume, high-intent lead share, and closed brokerage yield by channel.
+        </p>
 
         <Button
           variant="secondary"
-          size="sm"
-          leftIcon={<Sparkles className="w-4 h-4 text-indigo-600" />}
+          size="md"
+          leftIcon={<Sparkles className="w-4 h-4 text-[var(--color-accent)]" />}
           onClick={simulateMockLeadInflux}
         >
           Simulate Inbound Lead
         </Button>
       </div>
 
-      {/* Demo notice pill */}
-      <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200 flex items-start gap-2.5 text-xs text-indigo-900">
-        <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+      {/* Simulated Portals Notice */}
+      <div className="px-4 py-3 rounded-lg bg-[var(--color-surface-subtle)] border border-[var(--color-rule)] flex items-start gap-2.5 text-xs text-[var(--color-ink-2)]">
+        <Info className="w-4 h-4 text-[var(--color-accent)] shrink-0 mt-0.5" />
         <p>
-          <span className="font-semibold">Simulated Portals Environment:</span> Lead channels below are derived from your client records and mock inquiry simulations. Webhooks and live portal integrations (MagicBricks Webhooks, Meta Lead Ads Graph API) will connect in future stages.
+          <span className="font-semibold text-[var(--color-ink)]">Demo Data Environment:</span>{' '}
+          Channel figures reflect your current local CRM records and simulated inbound leads. Live portal webhooks connect in a later stage.
         </p>
       </div>
 
-      {/* Channel Performance Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {leadSourceStats.map((source) => (
-          <div
-            key={source.source}
-            className="p-4 rounded-xl border border-slate-200/90 bg-white shadow-subtle hover:shadow-card transition-all space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-900">{source.source}</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                {source.percentage}% Share
-              </span>
-            </div>
-
-            <div className="space-y-1 pt-1 text-xs text-slate-600">
-              <div className="flex justify-between">
-                <span>Total Inquiries:</span>
-                <span className="font-bold text-slate-900">{source.count}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Hot Leads:</span>
-                <span className="font-semibold text-rose-600">{source.hotLeads}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Deals Closed:</span>
-                <span className="font-semibold text-slate-800">{source.closedDeals}</span>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span className="text-slate-500">Brokerage Yield:</span>
-              <span className="font-bold text-emerald-700">
-                {formatINR(source.totalBrokerage, true)}
-              </span>
-            </div>
-          </div>
-        ))}
+      {/* Single Hairline-Divided KPI Summary Strip */}
+      <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--color-rule)]">
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)]">Total enquiries</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums">{totalInquiries}</p>
+        </div>
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)]">Active channels</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums">{activeChannels}</p>
+        </div>
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)]">Closed deals</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums">{totalClosed}</p>
+        </div>
+        <div className="p-4 space-y-1">
+          <p className="text-xs text-[var(--color-muted)]">Attributed brokerage</p>
+          <p className="text-xl font-bold text-[var(--color-ink)] tabular-nums">
+            {formatINR(totalBrokerage, true)}
+          </p>
+        </div>
       </div>
 
       {/* Channel Comparison Table */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-subtle overflow-hidden">
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50">
-          <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-indigo-600" /> Channel Comparison & Conversion Summary
-          </h3>
+      <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[var(--color-rule)]">
+          <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+            Channel Performance Breakdown
+          </h2>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">Lead Source Channel</th>
-                <th className="py-3 px-4">Inquiry Volume</th>
-                <th className="py-3 px-4">Share (%)</th>
-                <th className="py-3 px-4">High Intent (Hot)</th>
-                <th className="py-3 px-4">Closed Deals</th>
-                <th className="py-3 px-4">Total Brokerage Generated</th>
+              <tr className="bg-[var(--color-surface-subtle)] border-b border-[var(--color-rule)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <th className="py-2.5 pl-5 pr-3">Channel</th>
+                <th className="py-2.5 px-3">Inquiries</th>
+                <th className="py-2.5 px-3">Share</th>
+                <th className="py-2.5 px-3">Hot Leads</th>
+                <th className="py-2.5 px-3">Closed Deals</th>
+                <th className="py-2.5 pl-3 pr-5 text-right">Brokerage Generated</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--color-rule)]">
               {leadSourceStats.map((item) => (
-                <tr key={item.source} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3.5 px-4 font-semibold text-slate-900">
+                <tr key={item.source} className="hover:bg-[var(--color-surface-subtle)]/70 transition-colors">
+                  <td className="py-3 pl-5 pr-3 font-semibold text-[var(--color-ink)]">
                     {item.source}
                   </td>
-                  <td className="py-3.5 px-4 font-bold text-slate-800">
+                  <td className="py-3 px-3 font-medium text-[var(--color-ink)] tabular-nums">
                     {item.count}
                   </td>
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center gap-2">
-                      <div className="w-16 bg-slate-200 h-2 rounded-full overflow-hidden">
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-20 bg-[var(--color-surface-muted)] h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-indigo-600 h-full"
+                          className="bg-[var(--color-accent)] h-full"
                           style={{ width: `${item.percentage}%` }}
                         />
                       </div>
-                      <span className="text-slate-600 font-mono">{item.percentage}%</span>
+                      <span className="text-[var(--color-ink-2)] tabular-nums">
+                        {item.percentage}%
+                      </span>
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 font-semibold text-rose-600">
+                  <td className="py-3 px-3 font-medium text-[var(--color-ink-2)] tabular-nums">
                     {item.hotLeads}
                   </td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-800">
+                  <td className="py-3 px-3 font-medium text-[var(--color-ink-2)] tabular-nums">
                     {item.closedDeals}
                   </td>
-                  <td className="py-3.5 px-4 font-bold text-emerald-700">
+                  <td className="py-3 pl-3 pr-5 text-right font-semibold text-[var(--color-ink)] tabular-nums">
                     {formatINR(item.totalBrokerage)}
                   </td>
                 </tr>

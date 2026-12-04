@@ -1,19 +1,16 @@
 import React, { useState } from 'react';
 import { useCrm } from '../context/CrmContext';
 import { Button } from '../components/ui/Button';
-import { formatDisplayDate, getClientDisplayName } from '../utils/formatters';
+import { Modal } from '../components/ui/Modal';
+import { formatDisplayDate, formatPhone, getClientDisplayName } from '../utils/formatters';
 import { buildWhatsAppUrl, getClientFollowUpMessage } from '../utils/whatsapp';
 import {
-  Clock,
   Plus,
-  AlertCircle,
-  CheckCircle2,
   Phone,
   MessageSquare,
-  Calendar,
   Check,
+  AlertCircle,
 } from 'lucide-react';
-import { Modal } from '../components/ui/Modal';
 
 export const FollowUpsPage: React.FC = () => {
   const {
@@ -30,12 +27,11 @@ export const FollowUpsPage: React.FC = () => {
 
   // Form state for new follow up
   const [selectedClientId, setSelectedClientId] = useState(clients[0]?.id || '');
-  const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
+  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const [newDate, setNewDate] = useState(todayStr);
   const [newTime, setNewTime] = useState('02:00 PM');
   const [newPriority, setNewPriority] = useState<'High' | 'Medium' | 'Low'>('High');
   const [newNote, setNewNote] = useState('');
-
-  const todayStr = new Date().toISOString().split('T')[0];
 
   const overdueList = followUps.filter(
     (f) => f.status !== 'Completed' && (f.scheduledDate < todayStr || f.status === 'Overdue')
@@ -47,14 +43,23 @@ export const FollowUpsPage: React.FC = () => {
     (f) => f.status !== 'Completed' && f.scheduledDate > todayStr
   );
   const completedList = followUps.filter((f) => f.status === 'Completed');
+  const allOpenList = followUps.filter((f) => f.status !== 'Completed');
 
   const displayedList = {
-    all: followUps.filter((f) => f.status !== 'Completed'),
+    all: allOpenList,
     overdue: overdueList,
     today: todayList,
     upcoming: upcomingList,
     completed: completedList,
   }[activeTab];
+
+  const tabs = [
+    { id: 'today' as const, label: 'Due Today', count: todayList.length },
+    { id: 'overdue' as const, label: 'Overdue', count: overdueList.length, urgent: overdueList.length > 0 },
+    { id: 'upcoming' as const, label: 'Upcoming', count: upcomingList.length },
+    { id: 'all' as const, label: 'All Open', count: allOpenList.length },
+    { id: 'completed' as const, label: 'Completed', count: completedList.length },
+  ];
 
   const handleCreateFollowUp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,13 +68,13 @@ export const FollowUpsPage: React.FC = () => {
 
     addFollowUp({
       clientId: client.id,
-      clientName: client.name,
+      clientName: getClientDisplayName(client),
       clientPhone: client.phone,
       scheduledDate: newDate,
       dueTime: newTime,
       priority: newPriority,
       note: newNote.trim() || 'Scheduled follow-up call',
-      propertyRequirement: client.requirement,
+      propertyRequirement: client.requirement || 'Not specified',
     });
 
     setIsAddModalOpen(false);
@@ -86,7 +91,12 @@ export const FollowUpsPage: React.FC = () => {
   const handleWhatsApp = (clientId: string) => {
     const client = clients.find((c) => c.id === clientId);
     if (!client) return;
-    const text = getClientFollowUpMessage(client.name, 'Prime Realty Partners', client.requirement, client.preferredLocations[0] || 'Pune');
+    const text = getClientFollowUpMessage(
+      client.name,
+      'Prime Realty Partners',
+      client.requirement,
+      client.preferredLocations[0] || ''
+    );
     const url = buildWhatsAppUrl(client.phone, text);
     window.open(url, '_blank');
     setInteractionModal({ client, type: 'WhatsApp' });
@@ -94,25 +104,44 @@ export const FollowUpsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200/90 shadow-subtle">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Follow-ups & Reminder Schedule
-            </h2>
-            <p className="text-xs text-slate-500">
-              Never let an active buyer or investor slip through the cracks
-            </p>
-          </div>
+      {/* Toolbar & Segmented Tabs */}
+      <div className="bg-[var(--color-surface)] p-4 rounded-lg border border-[var(--color-rule)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Follow-up views">
+          {tabs.map((tab) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
+                  isSelected
+                    ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] border-[var(--color-accent-border)] font-semibold'
+                    : 'bg-[var(--color-surface-subtle)] text-[var(--color-ink-2)] border-transparent hover:bg-[var(--color-surface-muted)]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`tabular-nums px-1.5 py-0.5 rounded text-[11px] leading-none ${
+                    tab.urgent && !isSelected
+                      ? 'bg-[var(--color-danger-soft)] text-[var(--color-danger)] font-semibold'
+                      : isSelected
+                      ? 'bg-[var(--color-surface)] text-[var(--color-accent)]'
+                      : 'text-[var(--color-muted)]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <Button
           variant="primary"
-          size="sm"
+          size="md"
           leftIcon={<Plus className="w-4 h-4" />}
           onClick={() => setIsAddModalOpen(true)}
         >
@@ -120,162 +149,214 @@ export const FollowUpsPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* KPI mini counter tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div
-          onClick={() => setActiveTab('overdue')}
-          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-            activeTab === 'overdue'
-              ? 'border-rose-400 bg-rose-50/50 shadow-sm'
-              : 'border-slate-200 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs text-rose-700 font-semibold">
-            <span>Overdue Follow-ups</span>
-            <AlertCircle className="w-4 h-4" />
-          </div>
-          <p className="text-2xl font-bold text-rose-600 mt-1">{overdueList.length}</p>
-          <p className="text-[11px] text-rose-500">Requires urgent touchpoint</p>
-        </div>
-
-        <div
-          onClick={() => setActiveTab('today')}
-          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-            activeTab === 'today'
-              ? 'border-amber-400 bg-amber-50/50 shadow-sm'
-              : 'border-slate-200 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs text-amber-800 font-semibold">
-            <span>Due Today</span>
-            <Clock className="w-4 h-4" />
-          </div>
-          <p className="text-2xl font-bold text-amber-700 mt-1">{todayList.length}</p>
-          <p className="text-[11px] text-amber-600">Calls scheduled for today</p>
-        </div>
-
-        <div
-          onClick={() => setActiveTab('upcoming')}
-          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-            activeTab === 'upcoming'
-              ? 'border-indigo-400 bg-indigo-50/50 shadow-sm'
-              : 'border-slate-200 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs text-indigo-800 font-semibold">
-            <span>Upcoming (Next 7 Days)</span>
-            <Calendar className="w-4 h-4" />
-          </div>
-          <p className="text-2xl font-bold text-indigo-700 mt-1">{upcomingList.length}</p>
-          <p className="text-[11px] text-indigo-600">Future scheduled touches</p>
-        </div>
-
-        <div
-          onClick={() => setActiveTab('completed')}
-          className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-            activeTab === 'completed'
-              ? 'border-emerald-400 bg-emerald-50/50 shadow-sm'
-              : 'border-slate-200 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs text-emerald-800 font-semibold">
-            <span>Completed Follow-ups</span>
-            <CheckCircle2 className="w-4 h-4" />
-          </div>
-          <p className="text-2xl font-bold text-emerald-700 mt-1">{completedList.length}</p>
-          <p className="text-[11px] text-emerald-600">Successfully handled</p>
-        </div>
-      </div>
-
-      {/* Main List */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-subtle p-5">
-        <h3 className="text-sm font-semibold text-slate-900 mb-3 capitalize">
-          {activeTab} Follow-ups ({displayedList.length})
-        </h3>
-
+      {/* Follow-ups Table / Compact Rows */}
+      <div className="bg-[var(--color-surface)] rounded-lg border border-[var(--color-rule)] overflow-hidden">
         {displayedList.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400">
-            No follow-ups found in this view.
+          <div className="px-6 py-12 text-center space-y-2">
+            <p className="text-sm font-semibold text-[var(--color-ink)]">
+              No follow-ups in this view
+            </p>
+            <p className="text-xs text-[var(--color-muted)]">
+              Schedule a new follow-up or switch tabs to review other reminders.
+            </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {displayedList.map((fu) => {
-              const isOverdue = fu.status === 'Overdue' || (fu.status !== 'Completed' && fu.scheduledDate < todayStr);
+          <>
+            {/* Desktop Table */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[var(--color-surface-subtle)] border-b border-[var(--color-rule)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                    <th className="py-2.5 pl-5 pr-3">Client</th>
+                    <th className="py-2.5 px-3">Due</th>
+                    <th className="py-2.5 px-3">Priority</th>
+                    <th className="py-2.5 px-3">Note & Requirement</th>
+                    <th className="py-2.5 pl-3 pr-5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-rule)]">
+                  {displayedList.map((fu) => {
+                    const isOverdue =
+                      fu.status === 'Overdue' || (fu.status !== 'Completed' && fu.scheduledDate < todayStr);
+                    const isCompleted = fu.status === 'Completed';
 
-              return (
-                <div
-                  key={fu.id}
-                  className={`p-3.5 rounded-lg border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    isOverdue
-                      ? 'border-rose-200 bg-rose-50/20'
-                      : fu.status === 'Completed'
-                      ? 'border-slate-200 bg-slate-50/40 opacity-75'
-                      : 'border-slate-200/90 bg-white hover:bg-slate-50/70'
-                  }`}
-                >
-                  <div className="space-y-1 flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-slate-900">
-                        {fu.clientName}
+                    return (
+                      <tr
+                        key={fu.id}
+                        className={`transition-colors ${
+                          isOverdue
+                            ? 'bg-[var(--color-danger-soft)]/25'
+                            : isCompleted
+                            ? 'opacity-70'
+                            : 'hover:bg-[var(--color-surface-subtle)]/70'
+                        }`}
+                      >
+                        <td className="py-3 pl-5 pr-3 align-middle whitespace-nowrap">
+                          <p className="text-sm font-semibold text-[var(--color-ink)]">
+                            {fu.clientName}
+                          </p>
+                          <p className="text-xs text-[var(--color-muted)] tabular-nums mt-0.5">
+                            {formatPhone(fu.clientPhone)}
+                          </p>
+                        </td>
+
+                        <td className="py-3 px-3 align-middle whitespace-nowrap">
+                          {isCompleted ? (
+                            <span className="text-xs font-medium text-[var(--color-success)]">
+                              Completed
+                            </span>
+                          ) : isOverdue ? (
+                            <div>
+                              <span className="text-xs font-semibold text-[var(--color-danger)] tabular-nums block">
+                                {formatDisplayDate(fu.scheduledDate)} · {fu.dueTime}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-danger)]">
+                                <AlertCircle className="w-3 h-3" /> Overdue
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-xs font-medium text-[var(--color-ink)] tabular-nums">
+                              {formatDisplayDate(fu.scheduledDate)} · {fu.dueTime}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 align-middle whitespace-nowrap">
+                          <span
+                            className={`text-xs font-medium ${
+                              fu.priority === 'High'
+                                ? 'text-[var(--color-danger)]'
+                                : fu.priority === 'Medium'
+                                ? 'text-[var(--color-warn)]'
+                                : 'text-[var(--color-muted)]'
+                            }`}
+                          >
+                            {fu.priority}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3 align-middle max-w-md">
+                          <p className="text-xs font-medium text-[var(--color-ink)]">{fu.note}</p>
+                          <p className="text-[11px] text-[var(--color-muted)] mt-0.5">
+                            {fu.propertyRequirement}
+                          </p>
+                        </td>
+
+                        <td className="py-3 pl-3 pr-5 align-middle text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              leftIcon={<Phone className="w-3.5 h-3.5 text-[var(--color-accent)]" />}
+                              onClick={() => handleCall(fu.clientId)}
+                            >
+                              Call
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--color-success)]" />}
+                              onClick={() => handleWhatsApp(fu.clientId)}
+                              className="text-[var(--color-success)] border-[var(--color-success-border)] bg-[var(--color-success-soft)]/40 hover:bg-[var(--color-success-soft)]"
+                            >
+                              WhatsApp
+                            </Button>
+                            {!isCompleted && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                leftIcon={<Check className="w-3.5 h-3.5 text-[var(--color-success)]" />}
+                                onClick={() => markFollowUpCompleted(fu.id)}
+                              >
+                                Done
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile & Tablet Compact Rows */}
+            <div className="lg:hidden divide-y divide-[var(--color-rule)]">
+              {displayedList.map((fu) => {
+                const isOverdue =
+                  fu.status === 'Overdue' || (fu.status !== 'Completed' && fu.scheduledDate < todayStr);
+                const isCompleted = fu.status === 'Completed';
+
+                return (
+                  <div
+                    key={fu.id}
+                    className={`px-4 py-3.5 space-y-2.5 ${
+                      isOverdue ? 'bg-[var(--color-danger-soft)]/25' : isCompleted ? 'opacity-70' : ''
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-[var(--color-ink)]">
+                          {fu.clientName}
+                        </p>
+                        <p className="text-xs text-[var(--color-muted)] tabular-nums">
+                          {formatPhone(fu.clientPhone)}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-xs font-medium tabular-nums ${
+                          isCompleted
+                            ? 'text-[var(--color-success)]'
+                            : isOverdue
+                            ? 'text-[var(--color-danger)] font-semibold'
+                            : 'text-[var(--color-ink-2)]'
+                        }`}
+                      >
+                        {isCompleted
+                          ? 'Completed'
+                          : `${formatDisplayDate(fu.scheduledDate)} · ${fu.dueTime}`}
                       </span>
-                      <span className="text-xs text-slate-500 font-mono">
-                        {fu.clientPhone}
-                      </span>
-                      {isOverdue && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold">
-                          Overdue ({formatDisplayDate(fu.scheduledDate)})
-                        </span>
-                      )}
-                      {!isOverdue && fu.status !== 'Completed' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">
-                          {formatDisplayDate(fu.scheduledDate)} at {fu.dueTime}
-                        </span>
-                      )}
-                      {fu.status === 'Completed' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">
-                          Completed
-                        </span>
-                      )}
                     </div>
 
-                    <p className="text-xs text-slate-800 font-medium">{fu.note}</p>
-                    <p className="text-[11px] text-slate-500">Requirement: {fu.propertyRequirement}</p>
-                  </div>
+                    <div className="space-y-0.5 text-xs">
+                      <p className="font-medium text-[var(--color-ink)]">{fu.note}</p>
+                      <p className="text-[var(--color-muted)]">{fu.propertyRequirement}</p>
+                    </div>
 
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      leftIcon={<Phone className="w-3.5 h-3.5 text-indigo-600" />}
-                      onClick={() => handleCall(fu.clientId)}
-                    >
-                      Call
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      leftIcon={<MessageSquare className="w-3.5 h-3.5 text-emerald-600" />}
-                      onClick={() => handleWhatsApp(fu.clientId)}
-                      className="text-emerald-700 border-emerald-200"
-                    >
-                      WhatsApp
-                    </Button>
-
-                    {fu.status !== 'Completed' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
-                        onClick={() => markFollowUpCompleted(fu.id)}
-                        leftIcon={<Check className="w-3.5 h-3.5 text-emerald-600" />}
+                        leftIcon={<Phone className="w-3.5 h-3.5 text-[var(--color-accent)]" />}
+                        onClick={() => handleCall(fu.clientId)}
                       >
-                        Mark Done
+                        Call
                       </Button>
-                    )}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--color-success)]" />}
+                        onClick={() => handleWhatsApp(fu.clientId)}
+                        className="text-[var(--color-success)] border-[var(--color-success-border)]"
+                      >
+                        WhatsApp
+                      </Button>
+                      {!isCompleted && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Check className="w-3.5 h-3.5 text-[var(--color-success)]" />}
+                          onClick={() => markFollowUpCompleted(fu.id)}
+                        >
+                          Mark Done
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 
@@ -284,18 +365,22 @@ export const FollowUpsPage: React.FC = () => {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         title="Schedule Follow-up"
-        subtitle="Set an action reminder for a client or prospective deal"
+        subtitle="Set a reminder call or WhatsApp follow-up"
         maxWidth="md"
       >
         <form onSubmit={handleCreateFollowUp} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-              Select Client
+            <label
+              htmlFor="followup-client"
+              className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+            >
+              Client
             </label>
             <select
+              id="followup-client"
               value={selectedClientId}
               onChange={(e) => setSelectedClientId(e.target.value)}
-              className="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:ring-2 focus:ring-indigo-500"
+              className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
             >
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -307,63 +392,79 @@ export const FollowUpsPage: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="followup-date"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Date
               </label>
               <input
+                id="followup-date"
                 type="date"
                 required
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:ring-2 focus:ring-indigo-500"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)] tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+              <label
+                htmlFor="followup-time"
+                className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+              >
                 Time
               </label>
               <input
+                id="followup-time"
                 type="text"
                 required
                 value={newTime}
                 onChange={(e) => setNewTime(e.target.value)}
                 placeholder="11:30 AM"
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:ring-2 focus:ring-indigo-500"
+                className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)] tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-              Priority Level
+            <label
+              htmlFor="followup-priority"
+              className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+            >
+              Priority
             </label>
             <select
+              id="followup-priority"
               value={newPriority}
               onChange={(e) => setNewPriority(e.target.value as 'High' | 'Medium' | 'Low')}
-              className="w-full text-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:ring-2 focus:ring-indigo-500"
+              className="w-full h-9 text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 text-[var(--color-ink)]"
             >
-              <option value="High">High Priority</option>
-              <option value="Medium">Medium Priority</option>
-              <option value="Low">Low Priority</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-              Action Description / Note
+            <label
+              htmlFor="followup-note"
+              className="block text-xs font-medium text-[var(--color-ink-2)] mb-1"
+            >
+              Note
             </label>
             <textarea
+              id="followup-note"
               required
               rows={2}
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
-              placeholder="e.g. Call to discuss updated payment schedule from Godrej"
-              className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:ring-2 focus:ring-indigo-500"
+              placeholder="e.g. Call to confirm revised builder quote"
+              className="w-full text-sm rounded-md border border-[var(--color-rule-strong)] bg-[var(--color-surface)] px-3 py-2 text-[var(--color-ink)]"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--color-rule)]">
+            <Button type="button" variant="secondary" onClick={() => setIsAddModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary">
